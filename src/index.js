@@ -290,9 +290,10 @@ export async function apply(ctx, config = {}) {
               }
               const ticketId = result.ticketId;
               const why = result.reuseError ? `\n（复用常驻会话失败，已新开：${result.reuseError}）` : '';
+              const reused = result.reused ? '（复用常驻会话）' : '';
               return {
                 text: (ticketId
-                  ? `派出去了：${ticketId}（子会话 ${result.childId.slice(0, 8)}，provider ${result.provider}）`
+                  ? `派出去了：${ticketId}（子会话 ${result.childId.slice(0, 8)}，provider ${result.provider}）${reused}`
                   : `派出去了（子会话 ${result.childId.slice(0, 8)}），工单还在登记中`) + why,
               };
             });

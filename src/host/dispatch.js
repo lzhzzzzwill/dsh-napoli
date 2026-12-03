@@ -131,8 +131,7 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
   // 所以只在它此刻还在岗（还没结束）时试一次，否则直接用岗位记忆 + 新开。
   const seatLive = Boolean(seat?.childId && world.live?.agents?.[seat.childId]);
   if (seatLive && subagents.prompt) {
-    {
-      try {
+    try {
         await subagents.prompt(
           { childSessionId: seat.childId, delivery: 'queue', content: [{ type: 'text', text: fullPrompt }] },
           controller.signal,
@@ -148,11 +147,10 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
         // 复用路径也在这段提前 return，必须自己把兜底定时器清掉，
         // 否则 Node 进程会为这个 10 分钟定时器挂住（测试就是这么卡死的）。
         clearTimeout(timer);
-        return { ok: true, childId: seat.childId, provider: 'reuse', role: roleKey, ticketId: ticket?.id, reused: true };
-      } catch (error) {
-        // 复活不了（会话被归档 / 超容量 / 一次性子代理不可续接）：退回新开，但把原因带出去
-        reuseError = String(error?.message ?? error);
-      }
+        return { ok: true, childId: seat.childId, provider: provider.name, role: roleKey, ticketId: ticket?.id, reused: true };
+    } catch (error) {
+      // 复活不了（会话被归档 / 超容量 / 一次性子代理不可续接）：退回新开，但把原因带出去
+      reuseError = String(error?.message ?? error);
     }
   }
 
