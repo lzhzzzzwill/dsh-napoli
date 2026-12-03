@@ -1,0 +1,5 @@
+# dsh-napoli bundle patch：把办公室插件插进 profile 的层栈。
+# dsh 启动时会按 package.json 的 dsh.bundle.patch 读取本文件。
+- insert:
+    - id: dsh-napoli
+      name: 'dsh-napoli'

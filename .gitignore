@@ -1,0 +1,5 @@
+node_modules/
+.DS_Store
+*.log
+# 运行态：插件会把工单落到这里，不进版本库
+data/live.json

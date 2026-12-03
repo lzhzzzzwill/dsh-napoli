@@ -1,0 +1,301 @@
+/**
+ * 浏览器半侧的离线冒烟测试：不需要真实浏览器。
+ *
+ * 做法：
+ *   1. 用假的 window.__ModuleLoader__ 把 client.js 当作 side-effect 模块执行，抓出 factory；
+ *   2. 用一个极小的 React 替身（createElement / useState / useEffect / useRef）跑一遍整棵组件树；
+ *   3. 数据不是编的 —— 用真实的 Host 半侧（src/index.js）跑 apply()，再调 /state 路由拿快照。
+ *
+ * 覆盖：模块格式、两个 slot 的注册参数、页面渲染（工位/工单/事件流）。
+ * 不覆盖：真实 React 的渲染结果、浏览器 fetch 轮询（这几项只能在页面里看）。
+ */
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+function miniReact() {
+  let hookIndex = 0;
+  const createElement = (type, props, ...children) => ({
+    type,
+    props: { ...(props || {}), children: children.length === 0 ? undefined : children.length === 1 ? children[0] : children },
+  });
+  return {
+    createElement,
+    useState(initial) {
+      hookIndex += 1;
+      return [typeof initial === 'function' ? initial() : initial, () => {}];
+    },
+    useEffect() {
+      hookIndex += 1;
+    },
+    useRef(initial) {
+      hookIndex += 1;
+      return { current: initial };
+    },
+    Fragment: 'fragment',
+    __resetHooks() {
+      hookIndex = 0;
+    },
+  };
+}
+
+/** 把元素树摊平成文本，跳过高风险的 style 标签内容。 */
+function renderToText(node) {
+  if (node === null || node === undefined || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(renderToText).join('');
+  if (typeof node.type === 'function') return renderToText(node.type(node.props));
+  if (node.type === 'style') return '';
+  return renderToText(node.props ? node.props.children : '');
+}
+
+let cachedSpec = null;
+
+async function loadClient() {
+  if (cachedSpec) return cachedSpec;
+  const loaded = [];
+  globalThis.window = { __ModuleLoader__: { load: (spec) => loaded.push(spec) } };
+  await import('../client.js');
+  assert.equal(loaded.length, 1, 'client.js 应该调用一次 __ModuleLoader__.load');
+  cachedSpec = loaded[0];
+  return cachedSpec;
+}
+
+/** 用真实 Host 半侧起一个假 ctx，取一份真实快照。 */
+async function realSnapshot() {
+  const { apply } = await import('../src/index.js');
+  const routes = new Map();
+  const ctx = {
+    logger: { info() {}, warn() {} },
+    effect(run) {
+      run();
+    },
+    on() {},
+    tools: { register: () => () => {} },
+    webServer: {
+      register(route) {
+        routes.set(route.path, route);
+        return () => {};
+      },
+    },
+  };
+  await apply(ctx, { seed: 11, storeDir: null });
+  const route = routes.get('/api/dsh-napoli/state');
+  return new Promise((resolve) => {
+    const req = { method: 'GET', on: () => req, destroy() {} };
+    route.handler(req, { writeHead() {}, end: (payload) => resolve(JSON.parse(payload)) });
+  });
+}
+
+test('client.js 用包名注册 factory，并挂上 panellist + main', async () => {
+  const spec = await loadClient();
+  assert.equal(spec.id, 'dsh-napoli');
+
+  const React = miniReact();
+  const plugin = spec.factory((name) => {
+    assert.equal(name, 'react');
+    return React;
+  });
+
+  assert.deepEqual(plugin.inject, ['slots']);
+
+  const registered = [];
+  const ctx = {
+    slots: {
+      inject(_key, callback) {
+        callback();
+      },
+      register(options, component) {
+        registered.push({ options, component });
+      },
+    },
+  };
+  plugin.apply(ctx);
+
+  assert.equal(registered.length, 2);
+  const panel = registered.find((r) => r.options.name === 'sidebar.panellist');
+  const main = registered.find((r) => r.options.name === 'main');
+  assert.ok(panel, '注册了 sidebar.panellist');
+  assert.equal(panel.options.id, 'dsh-napoli');
+  assert.equal(typeof panel.options.label, 'function');
+  assert.equal(panel.options.label(), '事务所');
+  assert.ok(main, '注册了 main');
+  assert.equal(main.options.key, 'dsh-napoli');
+});
+
+/** 在元素树里按 className 收集节点。 */
+function findAll(node, className, out = []) {
+  if (!node || typeof node !== 'object') return out;
+  if (Array.isArray(node)) {
+    for (const child of node) findAll(child, className, out);
+    return out;
+  }
+  if (typeof node.type === 'function') {
+    findAll(node.type(node.props), className, out);
+    return out;
+  }
+  const own = node.props && typeof node.props.className === 'string' ? node.props.className.split(/\s+/) : [];
+  if (own.includes(className)) out.push(node);
+  if (node.props) findAll(node.props.children, className, out);
+  return out;
+}
+
+test('页面能渲染真实快照里的工位、工单与事件', async () => {
+  const spec = await loadClient();
+  const React = miniReact();
+  const plugin = spec.factory(() => React);
+  const registered = [];
+  plugin.apply({
+    slots: {
+      inject(_key, callback) {
+        callback();
+      },
+      register(options, component) {
+        registered.push({ options, component });
+      },
+    },
+  });
+
+  const snap = await realSnapshot();
+  const main = registered.find((r) => r.options.name === 'main');
+  React.__resetHooks();
+  const tree = React.createElement(main.component, { initialSnap: snap });
+  const text = renderToText(tree);
+
+  assert.ok(text.includes('dsh-napoli'), text.slice(0, 200));
+  assert.ok(text.includes('文件筐'), '有文件筐区块');
+  assert.ok(text.includes('派活'), '保留真实写操作：派活');
+  assert.ok(text.includes('递话'), '有双向对话入口');
+  assert.ok(text.includes('叫停'), '有叫停入口');
+  assert.ok(!text.includes('推进半小时'), '模拟时间按钮已下线');
+  assert.ok(!text.includes('下发工单'), '假工单入口已下线');
+  assert.ok(text.includes('办公室事件'), '有事件流');
+  for (const emp of snap.employees) assert.ok(!text.includes(emp.name), '空工位不显示模拟员工');
+  assert.equal(findAll(tree, 'npl-sprite').length, 0);
+
+  // 平面图按 station.grid 摆：7 个工位各占一格，老板桌和空工位也占位
+  assert.equal(findAll(tree, 'npl-floor').length, 1, '渲染了房间平面图');
+  assert.equal(findAll(tree, 'npl-cell').length, snap.stations.length, '每个工位占一格');
+  assert.ok(text.includes('项目负责人'), '项目负责人占一格');
+  assert.ok(text.includes('空工位'), '空工位占一格');
+
+  // 相机的静态入口：视口、初始变换、控制按钮
+  assert.equal(findAll(tree, 'npl-map-viewport').length, 1, '平面图有可缩放/旋转的视口');
+  assert.equal(findAll(tree, 'npl-map-scroll').length, 0, '旧的复选框放大已换成相机');
+  const viewport = findAll(tree, 'npl-map-viewport')[0];
+  assert.equal(viewport.props['data-size'], snap.officeLayout.size.join(' '));
+  assert.equal(viewport.props.style['--npl-scale'], '1');
+  assert.deepEqual(findAll(tree, 'npl-cam-btn').map((node) => node.props['data-cam-action']),
+    ['out', 'in', 'reset']);
+  assert.ok(text.includes('滚轮缩放'), '地图上方写明缩放/平移手势');
+  assert.ok(!text.includes('旋转'), '等距位图没有第二个视角，旋转已移除');
+
+  const agents = [
+    ['S0', '举牌等人', 'asking'], ['S1', '翻文件', 'reading'], ['S2', '敲命令', 'typing'],
+    ['S3', '派活', 'handoff'], ['S5', '开工', 'thinking'], ['S6', '', 'idle'],
+  ];
+  snap.live.agents = agents.map(([station, action], i) => ({ station, action, id: 'session-' + i, name: '会话' + i }));
+  snap.live.aisle = [{ id: 'overflow', name: '过道员工', status: 'blocked' }];
+  snap.tickets = [{ id: 'T012', owner: 'session-1', title: '核对数据' }];
+  const figures = findAll(tree, 'npl-figure');
+  assert.equal(figures.length, 7);
+  assert.deepEqual(findAll(tree, 'npl-sprite').map(s => s.props['data-pose']),
+    [...agents.map(([, , pose]) => pose), 'asking']);
+  assert.match(renderToText(figures[1]), /T012 · 核对数据/);
+  const look = findAll(figures[1], 'npl-sprite')[0].props.style.backgroundPositionY;
+  snap.live.agents[1].station = 'S3';
+  snap.live.agents[3].station = 'S1';
+  assert.equal(findAll(tree, 'npl-sprite')[1].props.style.backgroundPositionY, look, '换座保留人物外观');
+
+  const icon = registered.find((r) => r.options.name === 'sidebar.panellist');
+  React.__resetHooks();
+  const iconTree = icon.component({ size: 24, active: true });
+  assert.equal(iconTree.type, 'svg');
+  assert.equal(iconTree.props.width, 24);
+});
+
+test('工单行带「移交…」下拉，且能选到其他在岗 agent', async () => {
+  const spec = await loadClient();
+  const React = miniReact();
+  const plugin = spec.factory(() => React);
+  const registered = [];
+  plugin.apply({
+    slots: { inject: (_k, cb) => cb(), register: (o, c) => registered.push({ options: o, component: c }) },
+  });
+  const main = registered.find((r) => r.options.name === 'main');
+
+  const snap = {
+    ok: true,
+    meta: { day: 1, turn: 1, clock: '09:00', money: 0, reputation: 0 },
+    live: {
+      available: true,
+      scoped: false,
+      scope: null,
+      agents: [
+        { id: 'a1', name: '甲', station: 'S1', status: 'running', action: '打字' },
+        { id: 'a2', name: '乙', station: 'S2', status: 'idle' },
+      ],
+      aisle: [],
+      workspaces: [],
+    },
+    tickets: [
+      { id: 'T1', title: '修登录页', status: 'working', roleLabel: '开发', owner: 'a1', startedAt: Date.now() },
+    ],
+    events: [],
+    stations: [],
+    employees: [],
+  };
+
+  React.__resetHooks();
+  const text = renderToText(React.createElement(main.component, { initialSnap: snap }));
+  assert.ok(text.includes('移交…'), '工单行有移交给某个 agent 的入口');
+  assert.ok(text.includes('递话') && text.includes('叫停'));
+});
+
+test('相机挂载：滚轮锚定缩放、拖动平移、复位回正面（无旋转）', async () => {
+  const spec = await loadClient();
+  const React = miniReact();
+  const plugin = spec.factory(() => React);
+  assert.equal(typeof plugin.mountCamera, 'function', '相机挂载函数暴露给预览页复用');
+
+  const vars = {};
+  const readouts = { zoom: { textContent: '' } };
+  const viewport = {
+    style: { setProperty: (key, value) => { vars[key] = value; } },
+    getAttribute: (name) => (name === 'data-size' ? '600 360' : null),
+    setAttribute() {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 720 }),
+    classList: { add() {}, remove() {} },
+    addEventListener() {},
+    removeEventListener() {},
+    setPointerCapture() {},
+    releasePointerCapture() {},
+    querySelector: (selector) => (selector.includes('zoom') ? readouts.zoom : null),
+  };
+  const root = {
+    querySelector: (selector) =>
+      selector === '.npl-map-viewport' ? viewport : selector.includes('zoom') ? readouts.zoom : null,
+    querySelectorAll: () => [],
+  };
+  globalThis.window.addEventListener = () => {};
+  globalThis.window.removeEventListener = () => {};
+
+  const camera = plugin.mountCamera(root);
+  assert.deepEqual(camera.state(), { zoom: 1, panX: 0, panY: 0 });
+  assert.equal(vars['--npl-scale'], '1');
+  assert.equal(readouts.zoom.textContent, '100%');
+  assert.ok(!('rotateTo' in camera), '不暴露旋转：等距位图没有第二个视角');
+
+  camera.zoomTo(2, 0, 0);
+  assert.equal(camera.state().zoom, 2);
+  assert.equal(vars['--npl-scale'], '2');
+
+  camera.reset();
+  assert.deepEqual(camera.state(), { zoom: 1, panX: 0, panY: 0 });
+  assert.equal(vars['--npl-scale'], '1');
+
+  // 视口比画布大时，平移上限要按视口实际像素算：放大到 2× 后仍能锚定指针。
+  camera.zoomTo(2, 200, 100);
+  assert.deepEqual(camera.state(), { zoom: 2, panX: -200, panY: -100 });
+  camera.destroy();
+});

@@ -1,0 +1,23 @@
+{
+  "size": [600, 360],
+  "origin": [264, 61],
+  "extent": [156, 120],
+  "corridorY": 54,
+  "zones": {
+    "studio": {"name": "产品设计室", "bounds": [1, 1, 78, 43], "marker": [10, 41], "color": "#c0775e"},
+    "meeting": {"name": "项目会议室", "bounds": [83, 1, 72, 43], "marker": [144, 33], "color": "#6d8398"},
+    "engineering": {"name": "研发测试间", "bounds": [1, 64, 78, 55], "marker": [11, 111], "color": "#557c74"},
+    "operations": {"name": "运营财务室", "bounds": [84, 64, 41, 55], "marker": [90, 94], "color": "#9a7257"},
+    "pantry": {"name": "茶水休息区", "bounds": [128, 64, 27, 55], "marker": [142, 108], "color": "#8b925d"}
+  },
+  "stations": {
+    "S0": {"zone": "meeting", "name": "项目统筹台", "props": "长会议桌 · 项目白板", "desk": [100, 12, 30, 12], "foot": [115, 28], "pin": [118, 36], "lamp": [125, 15, 20], "glow": "#ffe191", "via": [[115, 36], [98, 36]]},
+    "S1": {"zone": "studio", "name": "需求工位", "props": "需求卡片 · 收件格", "desk": [11, 10, 22, 10], "foot": [22, 24], "pin": [24, 31], "lamp": [17, 13, 18], "glow": "#aaffd9", "via": [[22, 31], [51, 31]]},
+    "S2": {"zone": "studio", "name": "设计工位", "props": "色样墙 · 草图夹", "desk": [44, 10, 22, 10], "foot": [55, 24], "pin": [57, 31], "lamp": [48, 12, 19], "glow": "#ffe69e", "via": [[55, 31], [51, 31]]},
+    "S3": {"zone": "engineering", "name": "前端工位", "props": "双屏终端 · 联调工作台", "desk": [10, 69, 22, 10], "foot": [21, 83], "pin": [24, 90], "lamp": [15, 72, 18], "glow": "#a4ffde", "via": [[21, 90], [68, 90]]},
+    "S4": {"zone": "engineering", "name": "后端工位", "props": "服务机柜 · 接口手册", "desk": [38, 69, 22, 10], "foot": [49, 83], "pin": [52, 90], "lamp": [43, 72, 18], "glow": "#abd9ed", "via": [[49, 90], [68, 90]]},
+    "S5": {"zone": "engineering", "name": "测试工位", "props": "回归测试台 · 样机柜", "desk": [37, 98, 22, 10], "foot": [49, 112], "pin": [53, 117], "lamp": [42, 101, 18], "glow": "#96efff", "via": [[68, 112], [68, 90]]},
+    "S7": {"zone": "operations", "name": "财务工位", "props": "核算器 · 分栏账本", "desk": [93, 99, 22, 10], "foot": [104, 114], "pin": [110, 119], "lamp": [98, 101, 18], "glow": "#ffe9a5", "via": [[119, 114], [119, 86]]},
+    "S6": {"zone": "operations", "name": "运营工位", "props": "指标看板 · 活动排期本", "desk": [93, 72, 22, 10], "foot": [104, 86], "pin": [107, 93], "lamp": [100, 75, 17], "glow": "#ffe2a3", "via": [[119, 86]]}
+  }
+}
