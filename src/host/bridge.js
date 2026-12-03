@@ -409,7 +409,7 @@ export function labelDispatch(world, childId, name, role) {
   const staff = live.agents[id];
   if (staff && label) staff.name = label.slice(0, 16);
   if (staff && role) staff.role = role;
-  const ticket = world.tickets[live.ticketOf?.[id] ?? ''];
+  const ticket = world.tickets[ticketFor(world, id) ?? ''];
   // 标题是任务，不是人名：这里绝不写 title
   if (ticket && role) ticket.role = role;
   live.onChange?.();
@@ -417,22 +417,30 @@ export function labelDispatch(world, childId, name, role) {
 }
 
 /** 子智能体 → 工单的映射，键是子会话 id。 */
+/**
+ * 这个子会话当前该更新哪张工单。
+ *
+ * 一个子会话可能先后干好几张（角色持久身份就是复用同一个会话），
+ * 所以不能用"会话 → 工单"的一对一映射；取它最新一张还没收尾的工单。
+ */
 function ticketFor(world, childId) {
-  const live = world.live;
-  if (!live) return undefined;
-  live.ticketOf ??= {};
-  return live.ticketOf[childId];
+  const id = String(childId ?? '');
+  if (!id) return undefined;
+  let newest;
+  for (const ticket of Object.values(world.tickets ?? {})) {
+    if (ticket.childId !== id) continue;
+    if (!newest || (ticket.startedAt ?? 0) >= (newest.startedAt ?? 0)) newest = ticket;
+  }
+  if (!newest) return undefined;
+  const open = Object.values(world.tickets).find(
+    (t) => t.childId === id && t.status !== 'done' && t.status !== 'aborted' && (t.startedAt ?? 0) >= (newest.startedAt ?? 0),
+  );
+  return (open ?? newest).id;
 }
 
-function openRealTicket(world, childId, patch = {}) {
+export function openRealTicket(world, childId, patch = {}) {
   const live = world.live;
   if (!live) return undefined;
-  live.ticketOf ??= {};
-  const existing = world.tickets[live.ticketOf[childId]];
-  if (existing) {
-    Object.assign(existing, patch);
-    return existing;
-  }
   const ticket = createTicket(world, {
     title: patch.title || '子智能体任务',
     spec: patch.spec ?? '',
@@ -447,9 +455,26 @@ function openRealTicket(world, childId, patch = {}) {
     startedAt: patch.startedAt ?? Date.now(),
     lastAction: '',
   });
-  live.ticketOf[childId] = ticket.id;
   live.onChange?.();
   return ticket;
+}
+
+/**
+ * 角色座位：一个岗位可以绑定一个常驻子会话，下次派同样的岗位就复用它。
+ * 这是"虚拟角色"的落点：同一个「测试」反复上工，带着自己的上下文和记忆。
+ */
+export function seatOf(world, role) {
+  if (!role) return undefined;
+  return world.live?.seats?.[role];
+}
+
+export function bindSeat(world, role, childId, name) {
+  const live = world.live;
+  if (!live || !role || !childId) return undefined;
+  live.seats = live.seats ?? {};
+  live.seats[role] = { childId: String(childId), name: name ?? null, at: Date.now() };
+  live.onChange?.();
+  return live.seats[role];
 }
 
 /** 落盘用的最小状态：工单本身。名册不存，重启后用 ctx.agents.list() 重建。 */
@@ -458,7 +483,7 @@ export function serializeWork(world) {
     version: 1,
     ticketSeq: world.ticketSeq,
     tickets: world.tickets,
-    ticketOf: world.live?.ticketOf ?? {},
+    seats: world.live?.seats ?? {},
   };
 }
 
@@ -474,7 +499,7 @@ export function hydrateWork(world, payload) {
     }
   }
   if (!world.live) world.live = { available: true, agents: {}, seq: 0 };
-  world.live.ticketOf = payload.ticketOf ?? {};
+  world.live.seats = payload.seats ?? {};
   return true;
 }
 
@@ -517,7 +542,7 @@ export function liveSnapshot(world, workspace = world.live?.workspace ?? null) {
     .sort((a, b) => freshness(b) - freshness(a));
 
   const roleFor = entry => entry.role ?? live.dispatch?.[entry.id]?.role
-    ?? world.tickets[live.ticketOf?.[entry.id]]?.role ?? inferTeam(entry.preset) ?? inferTeam(entry.name) ?? null;
+    ?? world.tickets[ticketFor(world, entry.id) ?? '']?.role ?? inferTeam(entry.preset) ?? inferTeam(entry.name) ?? null;
   const assigned = new Map();
   const occupied = new Set(boss ? ['S0'] : []);
   const aisle = [];

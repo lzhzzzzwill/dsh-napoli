@@ -756,3 +756,72 @@ test('名字解析按 / 分段精确匹配，短子串不会误绑', async () =>
   assert.match(bad.text, /没有这个工位/);
   assert.equal(sent.length, 1, '短子串不再误绑');
 });
+
+test('角色持久身份：同岗位第二次派活复用同一个子会话，并各有一张工单', async () => {
+  const started = [];
+  const prompted = [];
+  const sessions = { get: (id) => ({ header: { id, cwd: '/w/proj', origin: 'subagent', parentSession: 'root' } }) };
+  const agents = {
+    list: () => [{ id: 'root' }],
+    get: (id) => (id ? { id } : undefined),
+    currentInitiator: () => ({ id: 'root' }),
+  };
+  const subagents = {
+    getProvider: () => ({ name: 'spawn' }),
+    startActivation: async () => {
+      started.push(1);
+      return { childId: 'seat-qa' };
+    },
+    prompt: async (request) => {
+      prompted.push(request.childSessionId);
+      return { messageId: 'm-1' };
+    },
+  };
+  const { ctx, tools, routes, handlers } = makeCtx({ services: { sessions, agents, subagents } });
+  await apply(ctx, { seed: 21, storeDir: null });
+  const fire = (name, ...args) => (handlers.get(name) ?? []).forEach((fn) => fn(...args));
+  fire('agent/created', { agent: { id: 'seat-qa' } });
+
+  const dispatch = tools.find((t) => t.name === 'office_dispatch');
+
+  // 第一次：新开一个子会话，绑定「测试」这个座位
+  const first = await dispatch.execute({ prompt: '验收登录页', name: 'qa', role: 'tester' });
+  assert.match(first.text, /派出去了/);
+  assert.equal(started.length, 1);
+  assert.equal(prompted.length, 0);
+  // 真 provider 会发 subagent/start，工单从那时生成；这里补发
+  fire('subagent/start', { id: 'seat-qa', parentSessionId: 'root', name: 'qa', prompt: { content: [{ type: 'text', text: '验收登录页' }] } });
+
+  // 第二次：同岗位 → 不新开，直接递给同一个会话
+  const second = await dispatch.execute({ prompt: '验收支付页', name: 'qa', role: 'tester' });
+  assert.match(second.text, /派出去了|递给了/);
+  assert.equal(started.length, 1, '不再新开子智能体');
+  assert.deepEqual(prompted, ['seat-qa'], '活递给了常驻会话');
+
+  // 两张工单都挂在同一个 childId 上，但各不相同
+  const { json } = await callRoute(routes.get('/api/dsh-napoli/state'));
+  assert.equal(json.tickets.length, 2, '同一角色干两次活 = 两张工单');
+  assert.deepEqual(json.tickets.map((t) => t.owner), ['seat-qa', 'seat-qa']);
+  assert.notEqual(json.tickets[0].id, json.tickets[1].id);
+});
+
+test('角色座位复活失败时退回新开子会话，不假装复用成功', async () => {
+  let started = 0;
+  const sessions = { get: (id) => ({ header: { id, cwd: '/w/p' } }) };
+  const agents = { list: () => [{ id: 'root' }], get: (id) => (id ? { id } : undefined), currentInitiator: () => ({ id: 'root' }) };
+  const subagents = {
+    getProvider: () => ({ name: 'spawn' }),
+    startActivation: async () => { started += 1; return { childId: 'seat-new-' + started }; },
+    prompt: async () => { throw new Error('cold resume unavailable'); },
+  };
+  const { ctx, tools, handlers } = makeCtx({ services: { sessions, agents, subagents } });
+  await apply(ctx, { seed: 22, storeDir: null });
+  const fire = (name, ...args) => (handlers.get(name) ?? []).forEach((fn) => fn(...args));
+  fire('agent/created', { agent: { id: 'seat-new-1' } });
+
+  const dispatch = tools.find((t) => t.name === 'office_dispatch');
+  await dispatch.execute({ prompt: '先做一件', role: 'dev' });
+  const again = await dispatch.execute({ prompt: '再做一件', role: 'dev' });
+  assert.match(again.text, /派出去了/);
+  assert.equal(started, 2, '复用失败就新开，不吞掉这次派活');
+});

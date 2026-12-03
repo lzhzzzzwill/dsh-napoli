@@ -288,7 +288,7 @@ export async function apply(ctx, config = {}) {
                 }[result.error] ?? result.error;
                 return { text: `派不出去：${why}` };
               }
-              const ticketId = world.live?.ticketOf?.[result.childId];
+              const ticketId = result.ticketId;
               return {
                 text: ticketId
                   ? `派出去了：${ticketId}（子会话 ${result.childId.slice(0, 8)}，provider ${result.provider}）`
@@ -445,7 +445,7 @@ export async function apply(ctx, config = {}) {
               sendJson(response, 400, { ok: false, error: result.error });
               return;
             }
-            const ticketId = world.live?.ticketOf?.[result.childId] ?? null;
+            const ticketId = result.ticketId ?? null;
             sendJson(response, 200, { ok: true, childId: result.childId, ticketId, state: snapshot(world, finance) });
             return;
           }
@@ -475,7 +475,7 @@ export async function apply(ctx, config = {}) {
           // 唯一保留的写操作：清空工单历史（真删，不是假装）。
           if (body?.kind === 'reset') {
             world.tickets = {};
-            if (world.live) world.live.ticketOf = {};
+            if (world.live) world.live.seats = {};
             persist();
             sendJson(response, 200, { ok: true, state: snapshot(world, finance) });
             return;

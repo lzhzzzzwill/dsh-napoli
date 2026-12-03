@@ -17,7 +17,8 @@
  * （源码里 `Config.providerName = z.string().default("spawn")`）。
  */
 import { existsSync, statSync } from 'node:fs';
-import { seedDispatch, labelDispatch } from './bridge.js';
+import { seedDispatch, labelDispatch, seatOf, bindSeat, openRealTicket } from './bridge.js';
+import { emit } from '../core/world.js';
 import { shortTitle } from './naming.js';
 import { DISPATCH_ROLES, personaFor } from '../core/roles.js';
 
@@ -117,6 +118,34 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10 * 60 * 1000);
 
+  // 角色持久身份：这个岗位已经有常驻子会话，就把新活递给它（带着它自己的记忆）。
+  const seat = seatOf(world, roleKey);
+  if (seat?.childId && subagents.prompt) {
+    const target = ctx.get?.('agents')?.get?.(seat.childId);
+    if (target) {
+      try {
+        await subagents.prompt(
+          { childSessionId: seat.childId, delivery: 'queue', content: [{ type: 'text', text: fullPrompt }] },
+          controller.signal,
+        );
+        const title = shortTitle(text) || name || seat.name || '子智能体任务';
+        const ticket = openRealTicket(world, seat.childId, { title, spec: text, role: roleKey });
+        emit(world, {
+          type: 'handover',
+          to: seat.childId,
+          ticketId: ticket?.id,
+          text: `又一张活递给 ${seat.name || name || '老员工'}：「${title}」`,
+        });
+        // 复用路径也在这段提前 return，必须自己把兜底定时器清掉，
+        // 否则 Node 进程会为这个 10 分钟定时器挂住（测试就是这么卡死的）。
+        clearTimeout(timer);
+        return { ok: true, childId: seat.childId, provider: 'reuse', role: roleKey, ticketId: ticket?.id, reused: true };
+      } catch {
+        /* 会话已经复活不了（冷会话被归档/超容量）：退回新开一个 */
+      }
+    }
+  }
+
   try {
     // DSH 的编排视图用 label 当子代理的名字：带上岗位和名字，别让它一律显示工具名
     const roleLabel = roleKey ? DISPATCH_ROLES[roleKey]?.label : '';
@@ -137,7 +166,10 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
     seedDispatch(world, childId, { name, title: shortTitle(text) || name, role: roleKey });
     // 竞态：事件可能已经先到，再盖一次名字和岗位
     labelDispatch(world, childId, name, roleKey);
-    return { ok: true, childId, provider: provider.name, role: roleKey };
+    // 记住这个岗位的常驻会话，下次同岗位直接复用
+    if (roleKey) bindSeat(world, roleKey, childId, name);
+    const ticketId = world.tickets && Object.values(world.tickets).find((t) => t.childId === childId)?.id;
+    return { ok: true, childId, provider: provider.name, role: roleKey, ticketId };
   } catch (error) {
     return { ok: false, error: `dispatch-failed: ${error?.message ?? error}` };
   } finally {
