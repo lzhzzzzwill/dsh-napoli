@@ -17,7 +17,8 @@ import { dispatchWork } from './host/dispatch.js';
 import { sayTo, interruptAgent, handoverTicket } from './host/talk.js';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { liveSnapshot, mountBridge, seatBoss, setWorkspaceFocus, eventInScope } from './host/bridge.js';
+import { mountBridge } from './host/bridge.js';
+import { liveSnapshot, seatBoss, setWorkspaceFocus, eventInScope } from './host/roster.js';
 import { serializeWork, hydrateWork } from './host/work.js';
 
 export const name = 'dsh-napoli';
