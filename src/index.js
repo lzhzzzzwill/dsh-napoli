@@ -289,10 +289,11 @@ export async function apply(ctx, config = {}) {
                 return { text: `派不出去：${why}` };
               }
               const ticketId = result.ticketId;
+              const why = result.reuseError ? `\n（复用常驻会话失败，已新开：${result.reuseError}）` : '';
               return {
-                text: ticketId
+                text: (ticketId
                   ? `派出去了：${ticketId}（子会话 ${result.childId.slice(0, 8)}，provider ${result.provider}）`
-                  : `派出去了（子会话 ${result.childId.slice(0, 8)}），工单还在登记中`,
+                  : `派出去了（子会话 ${result.childId.slice(0, 8)}），工单还在登记中`) + why,
               };
             });
           },

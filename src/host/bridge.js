@@ -188,6 +188,13 @@ export function mountBridge(ctx, world, { onChange } = {}) {
     staff?.activeCalls?.clear();
     // 子 agent 可能已经下线（agent/disposed 先到），此时名册里没人，但工单必须收
     if (ticket && ticket.status !== 'done') {
+      if (ticket.role) {
+        rememberSeat(world, ticket.role, {
+          title: ticket.title,
+          result: String(info.stopReason ?? 'completed'),
+          at: Date.now(),
+        });
+      }
       ticket.status = 'done';
       ticket.progress = 100;
       ticket.endedAt = Date.now();
@@ -466,6 +473,25 @@ export function openRealTicket(world, childId, patch = {}) {
 export function seatOf(world, role) {
   if (!role) return undefined;
   return world.live?.seats?.[role];
+}
+
+/**
+ * 记一条岗位记忆。子代理不能被 prompt 续接（一次性），
+ * 所以"同一个角色的记忆"由我们自己维护：下次派同岗位的活时，把最近几条带进 prompt。
+ */
+export function rememberSeat(world, role, entry) {
+  const live = world.live;
+  if (!live || !role) return;
+  live.seats = live.seats ?? {};
+  const seat = live.seats[role] ?? { childId: null, name: null };
+  seat.memory = [entry, ...(seat.memory ?? [])].slice(0, 3);
+  live.seats[role] = seat;
+  live.onChange?.();
+}
+
+/** 这个岗位最近做过什么（最新在前，最多 3 条）。 */
+export function seatMemory(world, role) {
+  return world.live?.seats?.[role]?.memory ?? [];
 }
 
 export function bindSeat(world, role, childId, name) {

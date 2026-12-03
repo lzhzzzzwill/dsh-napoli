@@ -429,7 +429,7 @@ test('派活走 subagent 服务：认 provider、挑父 agent、生成真工单'
   assert.equal(spec.provider, 'process', '候选表里第一个存在的 provider');
   assert.equal(spec.parent.id, 'agent-root', '父 agent 取当前对话的那个');
   assert.equal(spec.delivery, 'parent');
-  assert.equal(spec.prompt[0].text, '统计 src 行数');
+  assert.match(spec.prompt[0].text, /统计 src 行数$/, '任务正文原样在末尾');
   assert.equal(spec.name, 'counter');
 
   // 真 provider 会发 subagent/start：这里补发，工单应该出现
@@ -824,4 +824,36 @@ test('角色座位复活失败时退回新开子会话，不假装复用成功',
   const again = await dispatch.execute({ prompt: '再做一件', role: 'dev' });
   assert.match(again.text, /派出去了/);
   assert.equal(started, 2, '复用失败就新开，不吞掉这次派活');
+});
+
+test('岗位记忆：上一次的活会带进下一次同岗位的 prompt', async () => {
+  const prompts = [];
+  const sessions = { get: (id) => ({ header: { id, cwd: '/w/p', origin: 'subagent', parentSession: 'root' } }) };
+  const agents = { list: () => [{ id: 'root' }], get: (id) => (id ? { id } : undefined), currentInitiator: () => ({ id: 'root' }) };
+  let n = 0;
+  const subagents = {
+    getProvider: () => ({ name: 'spawn' }),
+    startActivation: async (spec) => {
+      prompts.push(spec.prompt[0].text);
+      n += 1;
+      return { childId: 'kid-' + n };
+    },
+  };
+  const { ctx, tools, handlers } = makeCtx({ services: { sessions, agents, subagents } });
+  await apply(ctx, { seed: 23, storeDir: null });
+  const fire = (name, ...args) => (handlers.get(name) ?? []).forEach((fn) => fn(...args));
+  const dispatch = tools.find((t) => t.name === 'office_dispatch');
+
+  await dispatch.execute({ prompt: '验收登录页', role: 'tester', name: 'qa' });
+  fire('agent/created', { agent: { id: 'kid-1' } });
+  fire('subagent/start', { id: 'kid-1', parentSessionId: 'root' });
+  // 第一张活干完了 → 记进岗位记忆
+  fire('subagent/end', { id: 'kid-1', parentSessionId: 'root', stopReason: 'completed' });
+
+  await dispatch.execute({ prompt: '验收支付页', role: 'tester', name: 'qa' });
+  assert.equal(prompts.length, 2);
+  assert.ok(!prompts[0].includes('最近做过'), '第一次没有记忆');
+  assert.ok(prompts[1].includes('验收登录页'), '第二次带上了上一次的活');
+  assert.ok(prompts[1].includes('completed'), '连结果也带上');
+  assert.match(prompts[1], /验收支付页$/, '新任务在最后');
 });

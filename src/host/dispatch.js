@@ -17,7 +17,7 @@
  * （源码里 `Config.providerName = z.string().default("spawn")`）。
  */
 import { existsSync, statSync } from 'node:fs';
-import { seedDispatch, labelDispatch, seatOf, bindSeat, openRealTicket } from './bridge.js';
+import { seedDispatch, labelDispatch, seatOf, seatMemory, bindSeat, openRealTicket } from './bridge.js';
 import { emit } from '../core/world.js';
 import { shortTitle } from './naming.js';
 import { DISPATCH_ROLES, personaFor } from '../core/roles.js';
@@ -101,7 +101,13 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
   // 岗位是"分配"的，不是猜的：只接受分工表里有的
   const roleKey = role && Object.hasOwn(DISPATCH_ROLES, role) ? String(role) : null;
   const persona = personaFor(roleKey);
-  const fullPrompt = persona ? `${persona}\n\n任务：\n${text}` : text;
+  const memory = roleKey ? seatMemory(world, roleKey) : [];
+  const memoryText = memory.length
+    ? `你这个岗位最近做过这些活，沿用它们的做法和标准：\n${memory
+        .map((m, i) => `${i + 1}. ${m.title}（${m.result}）`)
+        .join('\n')}`
+    : '';
+  const fullPrompt = [persona, memoryText, `任务：\n${text}`].filter(Boolean).join('\n\n');
 
   const subagents = ctx.get?.('subagents');
   if (!subagents?.startActivation) return { ok: false, error: 'no-subagent-service' };
@@ -119,10 +125,13 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
   const timer = setTimeout(() => controller.abort(), 10 * 60 * 1000);
 
   // 角色持久身份：这个岗位已经有常驻子会话，就把新活递给它（带着它自己的记忆）。
+  let reuseError = '';
   const seat = seatOf(world, roleKey);
-  if (seat?.childId && subagents.prompt) {
-    const target = ctx.get?.('agents')?.get?.(seat.childId);
-    if (target) {
+  // DSH 里 startActivation 起的是"一次性"子代理，prompt 续接会被拒；
+  // 所以只在它此刻还在岗（还没结束）时试一次，否则直接用岗位记忆 + 新开。
+  const seatLive = Boolean(seat?.childId && world.live?.agents?.[seat.childId]);
+  if (seatLive && subagents.prompt) {
+    {
       try {
         await subagents.prompt(
           { childSessionId: seat.childId, delivery: 'queue', content: [{ type: 'text', text: fullPrompt }] },
@@ -140,8 +149,9 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
         // 否则 Node 进程会为这个 10 分钟定时器挂住（测试就是这么卡死的）。
         clearTimeout(timer);
         return { ok: true, childId: seat.childId, provider: 'reuse', role: roleKey, ticketId: ticket?.id, reused: true };
-      } catch {
-        /* 会话已经复活不了（冷会话被归档/超容量）：退回新开一个 */
+      } catch (error) {
+        // 复活不了（会话被归档 / 超容量 / 一次性子代理不可续接）：退回新开，但把原因带出去
+        reuseError = String(error?.message ?? error);
       }
     }
   }
@@ -150,16 +160,25 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
     // DSH 的编排视图用 label 当子代理的名字：带上岗位和名字，别让它一律显示工具名
     const roleLabel = roleKey ? DISPATCH_ROLES[roleKey]?.label : '';
     const label = [roleLabel, name].filter(Boolean).join(' · ') || 'office-dispatch';
-    const activation = await subagents.startActivation({
+    const spec = (withName) => ({
       provider: provider.name,
       label,
-      ...(name ? { name } : {}),
+      ...(withName && name ? { name } : {}),
       prompt: [{ type: 'text', text: fullPrompt }],
       parent,
       signal: controller.signal,
       delivery: 'parent',
       ...(cwd ? { cwd } : {}),
     });
+
+    let activation;
+    try {
+      activation = await subagents.startActivation(spec(true));
+    } catch (error) {
+      // 名字被占用（复用的老会话还占着这个名字）：去掉名字再来一次
+      if (!/already used/i.test(String(error?.message ?? error))) throw error;
+      activation = await subagents.startActivation(spec(false));
+    }
     const childId = String(activation.childId ?? '');
     // 派活的人知道这活叫什么：先登记，工位和工单都别用正文截断当名字
     // 标题写任务，不留人名：人名在名册和工位上
@@ -169,7 +188,7 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
     // 记住这个岗位的常驻会话，下次同岗位直接复用
     if (roleKey) bindSeat(world, roleKey, childId, name);
     const ticketId = world.tickets && Object.values(world.tickets).find((t) => t.childId === childId)?.id;
-    return { ok: true, childId, provider: provider.name, role: roleKey, ticketId };
+    return { ok: true, childId, provider: provider.name, role: roleKey, ticketId, ...(reuseError ? { reuseError } : {}) };
   } catch (error) {
     return { ok: false, error: `dispatch-failed: ${error?.message ?? error}` };
   } finally {
