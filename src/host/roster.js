@@ -139,10 +139,21 @@ export function liveSnapshot(world, workspace = world.live?.workspace ?? null) {
     byWorkspace.set(path, (byWorkspace.get(path) ?? 0) + 1);
   }
 
+  // 岗位记忆：页面上要能看见「这个岗位干过什么」
+  const seats = Object.entries(live.seats ?? {})
+    .filter(([, seat]) => seat && (seat.memory?.length || seat.name))
+    .map(([role, seat]) => ({
+      role,
+      label: DISPATCH_ROLES?.[role]?.label ?? role,
+      name: seat.name ?? null,
+      memory: (seat.memory ?? []).slice(0, 3).map((m) => ({ title: m.title, result: m.result })),
+    }));
+
   return {
     available: live.available !== false,
     scoped,
     scope: workspace,
+    seats,
     workspaces: [...byWorkspace.entries()].map(([path, count]) => ({ path, count })),
     agents: [...(boss ? [{ ...boss, station: 'S0' }] : []), ...seated].map(view),
     aisle: aisle.map(view),

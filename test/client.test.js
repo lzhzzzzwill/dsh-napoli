@@ -237,6 +237,7 @@ test('工单行带「移交…」下拉，且能选到其他在岗 agent', async
       ],
       aisle: [],
       workspaces: [],
+      seats: [{ role: 'tester', label: '测试', name: 'qa', memory: [{ title: '验收登录页', result: 'completed' }] }],
     },
     tickets: [
       { id: 'T1', title: '修登录页', status: 'working', roleLabel: '开发', owner: 'a1', startedAt: Date.now() },
@@ -249,6 +250,8 @@ test('工单行带「移交…」下拉，且能选到其他在岗 agent', async
   React.__resetHooks();
   const text = renderToText(React.createElement(main.component, { initialSnap: snap }));
   assert.ok(text.includes('移交…'), '工单行有移交给某个 agent 的入口');
+  assert.ok(text.includes('岗位记忆'), '岗位记忆在页面上可见');
+  assert.ok(text.includes('验收登录页'), '记忆里带着上次干的活');
   assert.ok(text.includes('递话') && text.includes('叫停'));
 });
 

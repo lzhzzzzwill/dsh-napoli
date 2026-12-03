@@ -933,6 +933,15 @@ window.__ModuleLoader__.load({
               ? h(Floor, { stations, liveAgents, aisle, tickets, events, preview: props?.preview, layout: snap.officeLayout, team: snap.team, finance: snap.finance, onAssign: props?.preview ? null : chooseRole })
               : h('div', { className: 'npl-empty' }, (snap.employees || []).map(emp =>
                   h('div', { key: emp.id }, [emp.station, emp.name, emp.roleLabel, emp.duty].filter(Boolean).join(' · ')))),
+            (snap.live?.seats || []).length
+              ? h('details', { className: 'npl-directory' },
+                  h('summary', null, `岗位记忆 · ${snap.live.seats.length} 个岗位`),
+                  snap.live.seats.map((seat) => h('div', { key: seat.role },
+                    h('b', null, seat.label + (seat.name ? ' · ' + seat.name : '')),
+                    (seat.memory || []).length
+                      ? seat.memory.map((m, i) => h('small', { key: i }, `${i + 1}. ${m.title}（${m.result}）`))
+                      : h('small', null, '还没有记录'))))
+              : null,
             h('details', { className: 'npl-directory' }, h('summary', null, '岗位分工与交付物'),
               Object.values(snap.team || {}).map(job => h('div', { key: job.station },
                 h('b', null, job.station + ' · ' + job.label), h('span', null, job.duty), h('small', null, '交付 · ' + job.output)))),
