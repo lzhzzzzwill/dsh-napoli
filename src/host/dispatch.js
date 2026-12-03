@@ -17,7 +17,8 @@
  * （源码里 `Config.providerName = z.string().default("spawn")`）。
  */
 import { existsSync, statSync } from 'node:fs';
-import { seedDispatch, labelDispatch, seatOf, seatMemory, bindSeat, openRealTicket } from './bridge.js';
+import { seedDispatch, labelDispatch } from './bridge.js';
+import { seatOf, seatMemory, bindSeat, openRealTicket } from './work.js';
 import { emit } from '../core/world.js';
 import { shortTitle } from './naming.js';
 import { DISPATCH_ROLES, personaFor } from '../core/roles.js';
