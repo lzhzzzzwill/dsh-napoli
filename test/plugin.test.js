@@ -320,7 +320,7 @@ test('按工作区过滤：只看当前工作区，坐不下的站过道', async
 test('办公室素材通过插件路由提供，图集尺寸与帧索引一致', async () => {
   const { ctx, routes } = makeCtx();
   await apply(ctx, { storeDir: null });
-  for (const [name, width, height] of [['room', 480, 246], ['napoli-office', 600, 360], ['desks', 76 * 7, 46], ['characters', 40 * 4, 40 * 7 * 16]]) {
+  for (const [name, width, height] of [['room', 480, 246], ['napoli-office', 600, 360], ['desks', 76 * 7, 46], ['characters', 40 * 4, 40 * 9 * 16]]) {
     const route = routes.get('/api/dsh-napoli/art/' + name + '.png');
     route.handler({ method: 'GET' }, {
       writeHead(code, headers) {
@@ -887,4 +887,23 @@ test('没有世界时快照字段也要齐全（页面直接读 .length 不炸�
   assert.deepEqual(Object.keys(snap).sort(), ['agents', 'aisle', 'available', 'scope', 'scoped', 'seats', 'workspaces']);
   assert.equal(snap.seats.length, 0);
   assert.equal(snap.available, false);
+});
+
+test('工位显示的是岗位上固定的人名，不是子会话名', async () => {
+  const sessions = { get: (id) => ({ header: { id, cwd: '/w/p', origin: 'subagent', parentSession: 'root' } }) };
+  const agents = { list: () => [{ id: 'root' }], get: (id) => (id ? { id } : undefined), currentInitiator: () => ({ id: 'root' }) };
+  const subagents = { getProvider: () => ({ name: 'spawn' }), startActivation: async () => ({ childId: 'kid-p' }) };
+  const { ctx, tools, routes, handlers } = makeCtx({ services: { sessions, agents, subagents } });
+  await apply(ctx, { seed: 25, storeDir: null });
+  const fire = (name, ...args) => (handlers.get(name) ?? []).forEach((fn) => fn(...args));
+
+  const dispatch = tools.find((t) => t.name === 'office_dispatch');
+  await dispatch.execute({ prompt: '验收一下', role: 'qa', name: 'qa-session-xyz' });
+  fire('agent/created', { agent: { id: 'kid-p' } });
+  fire('subagent/start', { id: 'kid-p', parentSessionId: 'root', name: 'qa-session-xyz' });
+
+  const { json } = await callRoute(routes.get('/api/dsh-napoli/state'));
+  const seat = json.live.agents.find((a) => a.id === 'kid-p');
+  assert.equal(seat.name, '朱莉娅', '工位上是这个岗位固定的人');
+  assert.equal(seat.realName, 'qa-session-xyz', '真实会话名放在详情里');
 });

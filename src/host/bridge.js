@@ -64,7 +64,7 @@ export function mountBridge(ctx, world, { onChange } = {}) {
     const existing = live.agents[info.id];
     if (existing) return Object.assign(existing, patch);
     live.agents[info.id] = Object.assign(
-      { ...info, status: 'idle', since: Date.now(), activity: '' },
+      { ...info, status: agent?.status ?? 'idle', since: Date.now(), activity: '' },
       patch,
     );
     return live.agents[info.id];
@@ -95,7 +95,7 @@ export function mountBridge(ctx, world, { onChange } = {}) {
 
   // 上工 / 下班
   listen('agent/created', ({ agent } = {}) => {
-    const staff = upsert(agent, { status: 'idle' });
+    const staff = upsert(agent, {});
     if (!staff) return;
     if (isPlaceholder(staff.name)) {
       const prompt = firstPromptOf(ctx, staff.id);
@@ -156,6 +156,7 @@ export function mountBridge(ctx, world, { onChange } = {}) {
     // 修名字竞态：subagent/start 事件里就带着 startActivation 的 name/label，
     // 用它在第一时间盖掉 agent/created 从正文截断来的临时名，极短任务也不露怯。
     const properName = info.name ?? info.label;
+    childStaff.activationActive = true;
     if (properName) childStaff.name = String(properName).slice(0, 16);
     const taskText = cleanPrompt(textOf(info.task ?? info.prompt, 160)) || '';
     const seeded = world.live?.dispatch?.[String(child)];
@@ -178,7 +179,13 @@ export function mountBridge(ctx, world, { onChange } = {}) {
     const child = String(info.id ?? info.childSessionId ?? '');
     const staff = live.agents[child];
     const ticket = world.tickets[ticketFor(world, child) ?? ''];
-    staff?.activeCalls?.clear();
+    if (staff) {
+      staff.activationActive = false;
+      staff.status = 'idle';
+      staff.action = staff.tool = '';
+      staff.activity = '收工';
+      staff.activeCalls?.clear();
+    }
     // 子 agent 可能已经下线（agent/disposed 先到），此时名册里没人，但工单必须收
     if (ticket && ticket.status !== 'done') {
       if (ticket.role) {
@@ -243,6 +250,7 @@ export function mountBridge(ctx, world, { onChange } = {}) {
 
     // Display-only state. Parallel calls keep the terminal lit until the last result.
     if (event.type === 'tool/call' || event.type === 'tool/ptc-dispatch-start') {
+      staff.status = 'running';
       staff.activeCalls ??= new Set();
       staff.activeCalls.add(event.data?.subCallId ?? event.data?.callId ?? '');
     } else if (event.type === 'tool/result' || event.type === 'tool/ptc-dispatch') {

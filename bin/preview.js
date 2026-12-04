@@ -210,12 +210,12 @@ if (WITH_AGENTS) {
     ['preview-root', 'grep'],
     ['preview-child', 'edit'],
     ['preview-p1', 'bash'],
-    ['preview-p2', 'read'],
-    ['preview-p3', 'write'],
+
     ['preview-p4', 'bash'],
     ['preview-p5', 'web_fetch'],
     ['preview-x1', 'bash'],
   ];
+  fire('session/event', { id: 'preview-p3' }, { type: 'turn/start' });
   for (const [id, tool] of actions) fire('session/event', { id }, { type: 'tool/call', data: { name: tool } });
   fire('session/event', { id: 'preview-child' }, { type: 'tool/call', data: { name: 'ask_user' } });
   await previewTools.get('office_status').execute({});
@@ -279,10 +279,6 @@ async function renderPage(url) {
   const camera = panelPlugin?.mountCamera
     ? `<script>(function(){var mount=${panelPlugin.mountCamera.toString()};window.__nplCamera=mount(document.getElementById('root'),{zoom:${Number.isFinite(zoom) ? zoom : 1}});})();</script>`
     : '';
-  // 空闲的人自己走动：和宿主同一个 mountWanderer（预览没有 React 副作用，只能这样接）
-  const wanderer = panelPlugin?.mountWanderer
-    ? `<script>(function(){var mount=${panelPlugin.mountWanderer.toString()};window.__nplWanderer=mount(document.getElementById('root'));})();</script>`
-    : '';
   return `<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -293,7 +289,7 @@ async function renderPage(url) {
 </head>
 <body>
 <div id="root">${markup}</div>
-${camera}${wanderer}
+${camera}
 </body>
 </html>`;
 }

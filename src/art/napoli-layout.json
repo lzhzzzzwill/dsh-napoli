@@ -8,7 +8,7 @@
     "meeting": {"name": "项目会议室", "bounds": [83, 1, 72, 43], "marker": [144, 33], "color": "#6d8398"},
     "engineering": {"name": "研发测试间", "bounds": [1, 64, 78, 55], "marker": [11, 111], "color": "#557c74"},
     "operations": {"name": "运营财务室", "bounds": [84, 64, 41, 55], "marker": [90, 94], "color": "#9a7257"},
-    "pantry": {"name": "茶水休息区", "bounds": [128, 64, 27, 55], "marker": [142, 108], "color": "#8b925d"}
+    "pantry": {"name": "茶水休息区", "bounds": [128, 64, 27, 55], "marker": [145, 117], "places": [[144, 83], [134, 97], [149, 102]], "color": "#8b925d"}
   },
   "stations": {
     "S0": {"zone": "meeting", "name": "项目统筹台", "props": "长会议桌 · 项目白板", "desk": [100, 12, 30, 12], "foot": [115, 28], "pin": [118, 36], "lamp": [125, 15, 20], "glow": "#ffe191", "via": [[115, 36], [98, 36]]},

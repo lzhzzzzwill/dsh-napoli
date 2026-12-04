@@ -211,7 +211,7 @@ def desks():
 
 
 # Each role has an authored outline and two coordinated palettes. Four frames per pose.
-POSES = ["idle", "typing", "reading", "thinking", "asking", "handoff", "walk"]
+POSES = ["idle", "typing", "reading", "thinking", "asking", "handoff", "walk", "desk", "coffee"]
 # Hair, hair light, fabric, fabric light, accent, skin, skin shadow.
 WARDROBE = [
     [("51495a","b7b5bb","334f65","678395","dcab62","ddaa87","be8569"),
@@ -238,7 +238,7 @@ def character(role, variant, pose, frame):
     hair, shine, coat, light, accent, skin, shade = ['#'+c for c in WARDROBE[role][variant]]
     ink, cream, sole = '#413d46', '#f7e6bf', '#61554f'
     t = Tile(FRAME, FRAME)
-    seated = pose in ('typing','reading','thinking')
+    seated = pose in ('typing','reading','thinking','desk')
     beat = int(frame in (1,2))
     bob = (1 if seated else 0) - (beat if pose in ('walk','idle','thinking') else 0)
     # Body height and shoulder width are independent of the head and accessories.
@@ -364,7 +364,50 @@ def character(role, variant, pose, frame):
         shape([(11,14),(11,8),(14,5),(20,3),(25,4),(28,7),(25,8),(22,7),(19,10),(15,11),(14,15)],hair)
         stroke([(13,8),(17,5),(22,5)],shine); rect(13,9,4,1,accent); rect(14,15,2,2,cream)
 
-    if pose=='typing':
+    if pose == 'coffee':
+        # Lift a ceramic espresso cup to the mouth and lower it back to the saucer.
+        y = [23, 20, 17, 21][frame]
+        rect(23, y+2, 6, 3, light)
+        rect(26, y+1, 3, 3, skin)
+        oval(32, y, 4, 4, cream, ink)
+        rect(28, y-1, 6, 5, ink)
+        rect(29, y, 4, 3, cream)
+        rect(29, y-1, 4, 1, '#795841')
+        rect(16, 25, 8, 1, cream)
+    elif pose == 'desk':
+        # Role-specific desktop props share the seated silhouette and hand frames.
+        x = [0, 1, 2, 1][frame]
+        if role in (3, 4):  # Browser preview or terminal.
+            rect(23, 17, 13, 10, ink)
+            rect(24, 18, 11, 7, '#88bcca' if role == 3 else '#36565a')
+            rect(25, 19, 6+x, 1, cream)
+            rect(25, 21, 3+x, 1, accent)
+            rect(18, 27, 17, 2, sole)
+        elif role == 7:  # Ledger and calculator.
+            rect(15, 23, 14, 6, cream)
+            for row in (24, 26): rect(17, row, 9, 1, shade)
+            rect(28, 21, 7, 9, ink)
+            rect(29, 22, 5, 2, '#97c4a9')
+            for key in (29, 32): rect(key, 26, 2, 2, light)
+        else:  # Planning board, requirement cards, sketchpad, QA list or chart.
+            rect(19, 19, 15, 11, ink)
+            rect(20, 20, 13, 9, cream)
+            if role == 6:
+                for col, height in enumerate((3, 5, 4, 6+x)):
+                    rect(21+col*3, 28-height, 2, height, accent)
+            elif role == 2:
+                stroke([(21, 26), (25, 22), (29, 25), (31, 23)], coat)
+                stroke([(30-x, 24), (34-x, 19)], ink)
+            elif role == 5:
+                for row in (21, 24, 27):
+                    rect(21, row, 2, 1, '#537953')
+                    rect(25, row, 5, 1, shade)
+            else:
+                for col in (21, 25, 29): rect(col, 21, 3, 3, accent)
+                rect(21+x, 26, 6, 1, coat)
+        rect(14, 23+beat, 6, 3, coat)
+        rect(19+x, 24+beat, 4, 2, skin)
+    elif pose=='typing':
         rect(20,25,14,3,ink); rect(21,25,12,1,light)
         rect(14,22+beat,6,3,coat); rect(19,22+beat,4,2,skin); rect(26,23-beat,4,2,skin)
     elif pose=='reading':

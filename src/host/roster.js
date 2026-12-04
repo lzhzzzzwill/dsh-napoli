@@ -85,22 +85,26 @@ export function liveSnapshot(world, workspace = world.live?.workspace ?? null) {
   const scoped = Boolean(workspace);
   const inScope = scoped ? all.filter((entry) => !entry.cwd || inWorkspace(entry.cwd, workspace)) : all;
 
-  // 活跃度：最近一次动作 > 上工时间；越近越靠前
-  const freshness = (entry) => entry.actionAt ?? entry.since ?? 0;
-  const bossId = live.bossId && inScope.some((entry) => entry.id === live.bossId) ? live.bossId : null;
-  const boss = bossId ? inScope.find((entry) => entry.id === bossId) : null;
-  const staff = inScope
-    .filter((entry) => entry.id !== bossId)
-    .sort((a, b) => freshness(b) - freshness(a));
-
+  // 同一岗位优先给正在执行任务的成员。工具调用频率不参与排座。
+  const working = entry => Boolean(entry.activationActive || entry.activeCalls?.size || entry.status === 'running');
+  const priority = entry => (working(entry) || entry.status === 'blocked') ? 1 : 0;
   const roleFor = entry => entry.role ?? live.dispatch?.[entry.id]?.role
     ?? world.tickets[ticketFor(world, entry.id) ?? '']?.role ?? inferTeam(entry.preset) ?? inferTeam(entry.name) ?? null;
+  const deskRoleFor = role => ({ tester: 'qa', planner: 'product', dev: 'backend', secretary: 'growth' })[role] ?? role;
+  const bossId = live.bossId && inScope.some((entry) => entry.id === live.bossId) ? live.bossId : null;
+  const initiator = inScope.find(entry => entry.id === bossId);
+  const initiatorRole = initiator && deskRoleFor(roleFor(initiator));
+  const boss = initiator && (!TEAM[initiatorRole] || initiatorRole === 'lead') ? initiator : null;
+  const staff = inScope
+    .filter((entry) => entry !== boss)
+    .sort((a, b) => priority(b) - priority(a));
+
   const assigned = new Map();
   const occupied = new Set(boss ? ['S0'] : []);
   const aisle = [];
   const flexible = [];
   for (const entry of staff) {
-    const role = roleFor(entry);
+    const role = deskRoleFor(roleFor(entry));
     const desk = Object.hasOwn(TEAM, role) ? TEAM[role].station : null;
     if (!desk) { flexible.push(entry); continue; }
     if (occupied.has(desk)) { aisle.push(entry); continue; }
@@ -114,13 +118,19 @@ export function liveSnapshot(world, workspace = world.live?.workspace ?? null) {
   }
   const seated = staff.filter(e => assigned.has(e.id)).map(e => ({ ...e, station: assigned.get(e.id) }));
 
-  const view = (entry) => ({
+  const view = (entry) => {
+    const roleKey = roleFor(entry);   // 注意：roleFor 只收 entry 一个参数
+    const persona = TEAM?.[roleKey]?.name ?? null;
+    return {
     id: entry.id,
-    name: entry.name,
-    role: roleFor(entry),
-    roleLabel: DISPATCH_ROLES[roleFor(entry)]?.label ?? null,
+    // 工位显示"这个人"：岗位固定的人名优先，换任务不换人
+    name: persona ?? entry.name,
+    realName: persona && persona !== entry.name ? entry.name : null,
+    role: roleKey,
+    deskRole: deskRoleFor(roleKey),
+    roleLabel: DISPATCH_ROLES[roleKey]?.label ?? null,
     station: entry.station ?? null,
-    status: entry.status ?? 'idle',
+    status: entry.status === 'blocked' ? 'blocked' : working(entry) ? 'running' : entry.status ?? 'idle',
     activity: entry.activity ?? '',
     action: entry.action ?? '',
     tool: entry.tool ?? '',
@@ -131,7 +141,8 @@ export function liveSnapshot(world, workspace = world.live?.workspace ?? null) {
     cwd: entry.cwd ?? null,
     bubble: entry.bubble ? { text: entry.bubble.text, at: entry.bubble.at } : null,
     context: contextOf(entry),
-  });
+    };
+  };
 
   // 工作区清单：页面上的切换器用它
   const byWorkspace = new Map();

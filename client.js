@@ -72,19 +72,13 @@ window.__ModuleLoader__.load({
       .npl-main{padding-top:12px}
       .npl-cell,.npl-figure{position:absolute;width:0;height:0}
       .npl-figure .npl-sprite,.npl-nameplate,.npl-action,.npl-speech{position:absolute;display:block}
-      .npl-figure{transition:left .65s ease-in-out,top .65s ease-in-out,transform .8s ease-in-out;z-index:2}
-      .npl-figure[data-walking='true'] .npl-sprite{--frame-dur:.3s}
+      .npl-figure{z-index:2}
       .npl-figure:focus-within,.npl-figure[open]{z-index:5}
       .npl-figure summary{list-style:none;cursor:pointer;outline:0}
       .npl-figure summary::-webkit-details-marker{display:none}
       /* 地板转，人不倒：精灵以脚底为轴反向抵消，和铭牌一样。
          * 这就是“平面旋转”：转的是桌面上的那张图，站着的人永远朝上。 */
       .npl-figure .npl-sprite{left:.1cqw;top:2cqw;width:6.6667cqw;aspect-ratio:1;background-image:url('/api/dsh-napoli/art/characters.png');image-rendering:pixelated;animation:npl-frames var(--frame-dur,.92s) steps(4,jump-none) infinite;transform-origin:50% 100%}
-      @keyframes npl-bob{from{transform:translateY(0)}to{transform:translateY(-1.2px)}}
-      /* 在干活的工位：帧动画 + 一点上下呼吸，让「在打字」也看得出来是活的 */
-      .npl-figure[data-busy='true'] .npl-sprite{animation:npl-frames var(--frame-dur,.92s) steps(4,jump-none) infinite,npl-bob .62s ease-in-out infinite alternate}
-      /* 走动：位移本身有过渡，动画跟着走 */
-      .npl-figure{transform:translate(var(--drift-x,0cqw),var(--drift-y,0cqw))}
       @keyframes npl-frames{from{background-position-x:0%}to{background-position-x:100%}}
       .npl-nameplate,.npl-action,.npl-speech{transform:translateX(-50%);white-space:nowrap;text-align:center}
       .npl-nameplate{top:9cqw;line-height:1.4;border-radius:3px}
@@ -136,6 +130,8 @@ window.__ModuleLoader__.load({
       .npl-map:has(input[name=hide-pins]:checked) .npl-zone{visibility:hidden}
       .npl-pin{pointer-events:auto;position:absolute;z-index:3;color:#f3ead2;width:max-content;height:auto;transform:translate(-50%,-50%)}
       .npl-pin summary{display:flex;align-items:center;gap:5px;cursor:pointer;padding:3px 7px;border:1px solid #54767a;border-radius:3px;background:#faf0cdeb;color:#344e52;box-shadow:1px 2px #6a7e6b55;font-size:clamp(10px,1.15cqw,13px);line-height:1.3;list-style:none;white-space:nowrap}
+      .npl-pantry .npl-inspector{max-height:20cqw;overflow:auto}
+      .npl-pantry .npl-inspector>div{display:flex;align-items:center;justify-content:space-between;gap:6px}
       .npl-pin summary::-webkit-details-marker{display:none}
       .npl-pin summary b{font:500 .88em ui-monospace,monospace;color:#6c7361}
       .npl-pin-light{width:5px;height:5px;background:#96958b}
@@ -189,7 +185,7 @@ window.__ModuleLoader__.load({
     /** 产品名：界面上的名字。包名/槽位 id 仍叫 dsh-napoli（那是技术标识，不能混用）。 */
     const PRODUCT = '那不勒斯事务所';
 
-    const POSES = ['idle', 'typing', 'reading', 'thinking', 'asking', 'handoff', 'walk'];
+    const POSES = ['idle', 'typing', 'reading', 'thinking', 'asking', 'handoff', 'walk', 'desk', 'coffee'];
     const ACTION_POSE = {
       '打字': 'typing', '敲命令': 'typing', '连远程': 'typing', '上网': 'typing',
       '翻文件': 'reading', '看图': 'reading', '记东西': 'reading',
@@ -198,8 +194,9 @@ window.__ModuleLoader__.load({
 
     function spritePose(agent) {
       if (agent.status === 'blocked') return 'asking';
-      if (agent.tool && agent.deviceActive === false) return agent.status === 'running' ? 'thinking' : 'idle';
-      return ACTION_POSE[agent.action] || (agent.action || agent.status === 'running' ? 'thinking' : 'idle');
+      const deskPose = CAST.includes(agent.deskRole ?? agent.role) ? 'desk' : 'thinking';
+      if (agent.tool && agent.deviceActive === false) return agent.status === 'running' ? deskPose : 'idle';
+      return ACTION_POSE[agent.action] || (agent.status === 'running' ? deskPose : agent.action ? 'thinking' : 'idle');
     }
 
     function activity(agent) {
@@ -215,36 +212,6 @@ window.__ModuleLoader__.load({
      * 函数嵌进 HTML 执行，两边只有一份交互逻辑。函数本身必须自足（预览会
      * Function.prototype.toString 它），所以辅助函数都留在内部。
      */
-    /**
-     * 空闲的人自己走动：每 4 秒挑几个闲着的人，在工位附近挪一小步。
-     *
-     * 和 mountCamera 一样不依赖 React —— 预览页是服务端渲染的静态 HTML，
-     * useEffect 根本不跑；做成挂载函数，宿主和预览才能共用同一份实现。
-     * 干活的人（data-busy）和举牌等人的人没有 data-idle，不会被拎走。
-     */
-    function mountWanderer(root, options) {
-      const doc = (root && root.ownerDocument) || globalThis.document;
-      if (!doc || !root) return { destroy() {} };
-      const every = (options && options.every) || 4200;
-      const reduce = globalThis.matchMedia && globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const step = () => {
-        const figures = root.querySelectorAll('.npl-figure[data-idle="true"]');
-        for (const figure of figures) {
-          if (Math.random() < 0.45) continue;
-          const x = Math.round((Math.random() - 0.5) * 13 * 10) / 10;
-          const y = Math.round((Math.random() - 0.5) * 5 * 10) / 10;
-          figure.style.setProperty('--drift-x', x + 'cqw');
-          figure.style.setProperty('--drift-y', y + 'cqw');
-          if (!reduce) {
-            figure.setAttribute('data-walking', 'true');
-            setTimeout(() => figure.removeAttribute('data-walking'), 780);
-          }
-        }
-      };
-      const timer = setInterval(step, every);
-      return { destroy() { clearInterval(timer); } };
-    }
-
     function mountCamera(root, options) {
       const viewport = root && root.querySelector ? root.querySelector('.npl-map-viewport') : null;
       if (!viewport) return { destroy() {} };
@@ -470,7 +437,7 @@ window.__ModuleLoader__.load({
       // Appearance follows the session through seat reassignments and workspace changes.
       let hash = 0;
       for (const char of agent.id) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
-      const role = CAST.indexOf(agent.role);
+      const role = CAST.indexOf(agent.deskRole ?? agent.role);
       const style = role >= 0 ? role : hash % CAST.length;
       const look = style * 2 + (Math.floor(hash / CAST.length) % 2);
       const rows = CAST.length * 2 * POSES.length;
@@ -478,52 +445,28 @@ window.__ModuleLoader__.load({
       return h('span', {
         className: portrait ? 'npl-portrait' : 'npl-sprite', 'data-pose': pose, 'data-look': look, 'aria-hidden': true,
         style: { backgroundSize: '400% ' + rows * 100 + '%', backgroundPositionY: (100 * row / (rows - 1)) + '%',
-          '--frame-dur': pose === 'idle' ? '2.2s' : pose === 'walk' ? '.32s' : '.72s' },
+          '--frame-dur': pose === 'coffee' ? '3s' : pose === 'idle' ? '2.2s' : pose === 'walk' ? '.32s' : '.72s' },
       });
     }
 
-    function AgentFigure({ agent, spot, ticket, inAisle, upperRow, layout }) {
-      const lastSeat = useRef(agent.station);
-      const figure = useRef(null);
-      const [walking, setWalking] = useState(false);
-      useEffect(() => {
-        const previous = lastSeat.current;
-        lastSeat.current = agent.station;
-        if (previous === agent.station || !figure.current || !layout?.stations[previous] || !layout.stations[agent.station]) return;
-        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-        // Each spur ends at its room's doorway on the shared corridor.
-        const from = layout.stations[previous], to = layout.stations[agent.station];
-        const spur = s => [s.foot, ...s.via, [s.via.at(-1)[0], layout.corridorY]];
-        const outgoing = spur(from), incoming = spur(to);
-        // Shared spurs meet inside a room. Cross-room paths join at the passage.
-        const common = outgoing.find(tile => incoming.some(other => tile[0] === other[0] && tile[1] === other[1]));
-        const through = (points, junction) => points.slice(0, points.findIndex(p => p[0] === junction[0] && p[1] === junction[1]) + 1);
-        const path = common
-          ? through(outgoing, common).concat(through(incoming, common).reverse().slice(1))
-          : outgoing.concat(incoming.reverse());
-        const walk = figure.current.animate(path.map(tile => position(project(layout, tile))), { duration: 1150, easing: 'linear' });
-        setWalking(true);
-        walk.onfinish = () => setWalking(false);
-        return () => { walk.onfinish = null; walk.cancel(); };
-      }, [agent.station]);
-      const pose = spritePose(agent);
-      const label = activity(agent);
+    function AgentFigure({ agent, spot, ticket, inAisle, upperRow, resting }) {
+      const pose = resting ? 'coffee' : spritePose(agent);
+      const label = resting ? '茶水间待命' : activity(agent);
       const bubble = agent.bubble && Date.now() - agent.bubble.at < 120000 ? agent.bubble.text : '';
-      return h('details', { ref: figure, className: 'npl-figure' + (inAisle ? ' npl-standing' : ''), style: spot,
+      return h('details', { className: 'npl-figure' + (inAisle ? ' npl-standing' : ''), style: spot,
         'data-facing': 'right',
         'data-busy': agent.status === 'running' ? 'true' : undefined,
-        // 闲着的人会被 mountWanderer 拎着到处走；干活的人不动
-        'data-idle': agent.status === 'idle' && !agent.action && !inAisle ? 'true' : undefined,
+        'data-location': resting ? 'pantry' : inAisle ? 'aisle' : 'desk',
         'data-upper': upperRow ? 'true' : undefined },
         h('summary', { title: agent.name + ' · ' + label, 'aria-label': agent.name + '，' + label + '，查看详情' },
-          h(Sprite, { agent, pose: walking ? 'walk' : pose }),
+          h(Sprite, { agent, pose }),
           bubble ? h('span', { className: 'npl-speech' }, bubble) : null,
           h('span', { className: 'npl-nameplate' },
-            h('b', null, agent.station || '过道'), h('span', null, agent.name)),
+            h('b', null, resting ? '茶水间' : agent.station || '过道'), h('span', null, agent.name)),
           h('span', { className: 'npl-action' }, label)),
         h('div', { className: 'npl-inspector' },
           h('div', { className: 'npl-identity' }, h(Sprite, { agent, pose: 'idle', portrait: true }), h('strong', null, agent.name)),
-          h('span', null, [agent.station || '过道', agent.roleLabel, agent.parent ? '子智能体' : '主智能体', agent.preset].filter(Boolean).join(' · ')),
+          h('span', null, [resting ? '茶水间' : agent.station || '过道', agent.roleLabel, agent.parent ? '子智能体' : '主智能体', agent.preset].filter(Boolean).join(' · ')),
           h('span', null, [label, agent.tool].filter(Boolean).join(' · ')),
           agent.parent ? h('span', null, '上级 · ' + agent.parent) : null,
           ticket ? h('span', null, ticket.id + ' · ' + ticket.title) : null,
@@ -576,10 +519,17 @@ window.__ModuleLoader__.load({
           onAssign ? h('button', { type: 'button', className: 'npl-btn npl-btn-mini', onClick: () => onAssign(job.id) }, '按此岗位派活') : null));
     }
 
-    function Floor({ stations, liveAgents, aisle, tickets, events, preview, layout, team, onAssign, finance }) {
+    function Floor({ stations, liveAgents, aisle, tickets, events, preview, layout, team, onAssign, onTalk, finance }) {
       const deskJobs = new Map(Object.entries(team).map(([id, job]) => [job.station, { ...job, id }]));
-      const occupants = new Map(liveAgents.map(a => [a.station, a]));
-      const seats = new Map(liveAgents.map(a => [a.id, layout.stations[a.station]]));
+      const pantry = layout.zones?.pantry;
+      const resting = pantry?.places ? [...liveAgents, ...aisle].filter(a => a.status === 'idle' && !a.deviceActive && !a.action).sort((a,b) => a.id.localeCompare(b.id)) : [];
+      const visibleResting = resting.slice(0, pantry?.places?.length ?? 0);
+      const restingIds = new Set(resting.map(a => a.id));
+      const atDesks = liveAgents.filter(a => !restingIds.has(a.id));
+      const inAisle = aisle.filter(a => !restingIds.has(a.id));
+      const occupants = new Map(atDesks.map(a => [a.station, a]));
+      const seats = new Map(atDesks.map(a => [a.id, layout.stations[a.station]]));
+      visibleResting.forEach((a,i) => seats.set(a.id, { foot: pantry.places[i] }));
       const ownerTickets = new Map(tickets.map(t => [t.owner, t]));
       const exchange = events.find(e => e.type === 'handover' && seats.get(e.from) && seats.get(e.to));
       const showExchange = exchange && Date.now() - exchange.at < 8500;
@@ -588,8 +538,7 @@ window.__ModuleLoader__.load({
       const mapRef = useRef(null);
       useEffect(() => {
         const camera = mountCamera(mapRef.current);
-        const wanderer = mountWanderer(mapRef.current);
-        return () => { camera.destroy(); wanderer.destroy(); };
+        return () => camera.destroy();
       }, []);
       const camButton = (action, text, label) => h('button', {
         type: 'button',
@@ -624,26 +573,34 @@ window.__ModuleLoader__.load({
           },
         },
           h('div', { className: 'npl-floor' },
-            Object.entries(layout.zones || {}).map(([id, zone]) => h('span', {
+            pantry?.places ? h('details', { className: 'npl-pin npl-pantry', style: position(project(layout, pantry.marker)) },
+              h('summary', null, '茶水间 · ' + resting.length + ' 人待命'),
+              h('div', { className: 'npl-inspector' }, resting.length ? resting.map(a =>
+                h('div', { key: a.id }, h('span', null, [a.roleLabel, a.name, a.realName].filter(Boolean).join(' · ')),
+                  onTalk ? h('button', { className: 'npl-btn npl-btn-mini', type: 'button', onClick: () => onTalk(a.id) }, '递话') : null))
+                : '当前无人待命')) : null,
+            Object.entries(layout.zones || {}).filter(([id]) => id !== 'pantry' || !pantry?.places).map(([id, zone]) => h('span', {
               key: id, className: 'npl-zone', style: { ...position(project(layout, zone.marker)), '--zone-color': zone.color },
             }, zone.name)),
             stations.filter(s => layout.stations[s.id] && deskJobs.has(s.id)).map(station =>
               h(Workstation, { key: station.id, station, layout, finance, job: deskJobs.get(station.id), onAssign, art: layout.stations[station.id], agent: occupants.get(station.id) })),
-            liveAgents.map(agent => {
+            atDesks.map(agent => {
               const art = layout.stations[agent.station];
               if (!art?.lamp || !agent.deviceActive || agent.tool === 'ask_user' || agent.status === 'blocked') return null;
               return h('span', { key: agent.id, className: 'npl-equipment', style: { ...position(project(layout, art.lamp)), '--lamp-color': art.glow }, title: '工位活动 · ' + (agent.tool || agent.name) });
             }),
-            liveAgents.map(agent => {
+            atDesks.map(agent => {
               const art = layout.stations[agent.station];
-              return art ? h(AgentFigure, { key: agent.id, agent, layout, spot: position(project(layout, art.foot)),
+              return art ? h(AgentFigure, { key: agent.id, agent, spot: position(project(layout, art.foot)),
                 upperRow: project(layout, art.foot)[1] < 50, ticket: ownerTickets.get(agent.id) }) : null;
             }),
+            visibleResting.map((agent, i) =>
+              h(AgentFigure, { key: agent.id, agent, resting: true, spot: position(project(layout, pantry.places[i])), ticket: ownerTickets.get(agent.id) })),
             exchange && (preview || showExchange) ? h('span', { key: exchange.id, className: 'npl-envelope' + (showExchange ? ' npl-transit' : ''),
               style: { '--from-x': start[0]+'%', '--from-y': start[1]+'%', '--to-x': end[0]+'%', '--to-y': end[1]+'%' },
               'aria-hidden': true }) : null)),
-        aisle.length ? h('div', { className: 'npl-aisle' }, h('b', null, '过道 · ' + aisle.length),
-          aisle.map(agent => h(AgentFigure, { key: agent.id, agent, inAisle: true, ticket: ownerTickets.get(agent.id) }))) : null);
+        inAisle.length ? h('div', { className: 'npl-aisle' }, h('b', null, '过道 · ' + inAisle.length),
+          inAisle.map(agent => h(AgentFigure, { key: agent.id, agent, inAisle: true, ticket: ownerTickets.get(agent.id) }))) : null);
     }
 
     const baseName = (path) => String(path || '').split('/').filter(Boolean).pop() || path || '未命名';
@@ -776,6 +733,11 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = useState('');
       const [talkTarget, setTalkTarget] = useState('');
       const [talkDraft, setTalkDraft] = useState('');
+      const talkInput = useRef(null);
+      const chooseRecipient = id => {
+        setTalkTarget(id);
+        talkInput.current?.focus();
+      };
 
 
       useEffect(() => {
@@ -933,7 +895,7 @@ window.__ModuleLoader__.load({
             'section',
             { className: 'npl-main' },
             stations.length && snap.officeLayout && snap.team
-              ? h(Floor, { stations, liveAgents, aisle, tickets, events, preview: props?.preview, layout: snap.officeLayout, team: snap.team, finance: snap.finance, onAssign: props?.preview ? null : chooseRole })
+              ? h(Floor, { stations, liveAgents, aisle, tickets, events, preview: props?.preview, layout: snap.officeLayout, team: snap.team, finance: snap.finance, onTalk: props?.preview ? null : chooseRecipient, onAssign: props?.preview ? null : chooseRole })
               : h('div', { className: 'npl-empty' }, (snap.employees || []).map(emp =>
                   h('div', { key: emp.id }, [emp.station, emp.name, emp.roleLabel, emp.duty].filter(Boolean).join(' · ')))),
             (snap.live?.seats || []).length
@@ -1000,7 +962,7 @@ window.__ModuleLoader__.load({
               ),
               h('input', {
                 className: 'npl-input',
-                value: talkDraft,
+                ref: talkInput, value: talkDraft,
                 placeholder: '给这个工位说一句话（它会读，并在下一轮响应）',
                 onChange: (e) => setTalkDraft(e.target.value),
                 onKeyDown: (e) => {
@@ -1032,7 +994,6 @@ window.__ModuleLoader__.load({
     return {
       // 预览页复用同一份相机交互（见 bin/preview.js）。
       mountCamera,
-      mountWanderer,
       inject: ['slots'],
       apply(ctx) {
         ctx.slots.inject('sidebar.panellist', () =>

@@ -1,13 +1,16 @@
-/** Live team configuration. The offline simulation retains its own role rules. */
+/**
+ * 在岗团队：每个岗位有一个固定的"人"（name），而不是每次派活换一个新会话名。
+ * 工位显示的是这个人；真实子会话名放在详情里（换任务不改人）。
+ */
 export const TEAM = {
-  lead:     { station: 'S0', label: '项目负责人', short: '项目', group: '项目统筹', duty: '确定目标与优先级，拆分任务，协调跨岗依赖和上线节奏。', output: '里程碑、依赖清单、上线决策' },
-  product:  { station: 'S1', label: '产品经理', short: '产品', group: '产品设计', duty: '梳理用户场景，定义需求范围、业务规则和验收标准。', output: '需求文档、用户流程、验收清单' },
-  design:   { station: 'S2', label: '体验设计师', short: '设计', group: '产品设计', duty: '设计交互流程和视觉稿，标注组件状态、尺寸与异常反馈。', output: '交互原型、视觉规范、设计标注' },
-  frontend: { station: 'S3', label: '前端工程师', short: '前端', group: '技术研发', duty: '实现界面与交互，完成接口联调、性能检查和端侧验证。', output: '页面实现、组件、联调记录' },
-  backend:  { station: 'S4', label: '后端工程师', short: '后端', group: '技术研发', duty: '设计接口和数据结构，实现服务逻辑，验证可靠性。', output: '接口契约、服务实现、验证结果' },
-  qa:       { station: 'S5', label: '测试工程师', short: '测试', group: '质量保障', duty: '设计测试用例，复现缺陷，执行回归并给出发布验收结论。', output: '测试用例、缺陷清单、验收报告' },
-  growth:   { station: 'S6', label: '产品运营', short: '运营', group: '业务运营', duty: '制定运营计划，定义数据口径，分析转化与用户反馈。', output: '运营方案、指标看板、效果复盘' },
-  finance:  { station: 'S7', label: '财务专员', short: '财务', group: '财务核算', duty: '用 office_status 核对当前工作区的 DSH 模型用量与人民币估算，标明覆盖范围和未计价调用。', output: '模型费用汇总、用量对账说明' },
+  lead:     { station: 'S0', label: '项目负责人', short: '项目', group: '项目统筹', duty: '确定目标与优先级，拆分任务，协调跨岗依赖和上线节奏。', output: '里程碑、依赖清单、上线决策', name: '马尔科' },
+  product:  { station: 'S1', label: '产品经理', short: '产品', group: '产品设计', duty: '梳理用户场景，定义需求范围、业务规则和验收标准。', output: '需求文档、用户流程、验收清单', name: '露琪亚' },
+  design:   { station: 'S2', label: '体验设计师', short: '设计', group: '产品设计', duty: '设计交互流程和视觉稿，标注组件状态、尺寸与异常反馈。', output: '交互原型、视觉规范、设计标注', name: '埃莱娜' },
+  frontend: { station: 'S3', label: '前端工程师', short: '前端', group: '技术研发', duty: '实现界面与交互，完成接口联调、性能检查和端侧验证。', output: '页面实现、组件、联调记录', name: '恩佐' },
+  backend:  { station: 'S4', label: '后端工程师', short: '后端', group: '技术研发', duty: '设计接口和数据结构，实现服务逻辑，验证可靠性。', output: '接口契约、服务实现、验证结果', name: '里奥' },
+  qa:       { station: 'S5', label: '测试工程师', short: '测试', group: '质量保障', duty: '设计测试用例，复现缺陷，执行回归并给出发布验收结论。', output: '测试用例、缺陷清单、验收报告', name: '朱莉娅' },
+  growth:   { station: 'S6', label: '产品运营', short: '运营', group: '业务运营', duty: '制定运营计划，定义数据口径，分析转化与用户反馈。', output: '运营方案、指标看板、效果复盘', name: '费德里科' },
+  finance:  { station: 'S7', label: '财务专员', short: '财务', group: '财务核算', duty: '用 office_status 核对当前工作区的 DSH 模型用量与人民币估算，标明覆盖范围和未计价调用。', output: '模型费用汇总、用量对账说明', name: '索菲亚' },
 };
 
 const hints = [
