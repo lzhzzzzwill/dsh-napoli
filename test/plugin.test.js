@@ -839,7 +839,7 @@ test('岗位记忆：上一次的活会带进下一次同岗位的 prompt', asyn
       return { childId: 'kid-' + n };
     },
   };
-  const { ctx, tools, handlers } = makeCtx({ services: { sessions, agents, subagents } });
+  const { ctx, tools, handlers, routes } = makeCtx({ services: { sessions, agents, subagents } });
   await apply(ctx, { seed: 23, storeDir: null });
   const fire = (name, ...args) => (handlers.get(name) ?? []).forEach((fn) => fn(...args));
   const dispatch = tools.find((t) => t.name === 'office_dispatch');
@@ -856,6 +856,11 @@ test('岗位记忆：上一次的活会带进下一次同岗位的 prompt', asyn
   assert.ok(prompts[1].includes('验收登录页'), '第二次带上了上一次的活');
   assert.ok(prompts[1].includes('completed'), '连结果也带上');
   assert.match(prompts[1], /验收支付页$/, '新任务在最后');
+  const { json } = await callRoute(routes.get('/api/dsh-napoli/state'));
+  const previous = json.live.seats.find(s => s.role === 'tester');
+  assert.equal(previous.deskRole, 'qa');
+  assert.equal(previous.memory[0].title, '验收登录页', '换会话后档案仍保留上一张工单');
+  assert.ok(previous.memory[0].at > 0);
 });
 
 test('岗位记忆会记下上次的结论（lastAssistantMessage）', async () => {

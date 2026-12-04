@@ -90,6 +90,11 @@ window.__ModuleLoader__.load({
       .npl-figure summary:hover .npl-nameplate,.npl-figure[open] .npl-nameplate{background:#1b3b33}
       .npl-figure summary:focus-visible .npl-nameplate{outline:3px solid #2864b4;outline-offset:2px}
       .npl-inspector{position:absolute;bottom:-1cqw;left:0;transform:translateX(-50%);width:max-content;max-width:22cqw;display:grid;gap:2px;padding:8px 10px;border:1px solid #8d7655;border-radius:6px;background:#fff8e5;color:#3d4338;box-shadow:0 3px 8px #47341e30;font-size:11px;line-height:1.35;overflow-wrap:anywhere}
+      .npl-session-work,.npl-role-history{display:grid;gap:3px;border-top:1px solid #d9cbae;padding-top:5px}
+      .npl-role-history ol{margin:0;padding-left:1.5em}
+      .npl-role-history li small{display:block}
+      .npl-cell .npl-inspector,.npl-figure .npl-inspector{box-sizing:border-box;width:min(265px,47cqw);max-width:none;max-height:min(320px,24cqw);overflow:auto;overscroll-behavior:contain;user-select:text}
+      .npl-cell[data-upper=true] .npl-inspector{bottom:auto;top:115%}
       .npl-inspector small{font-size:10px;color:#646452}
       .npl-context{display:flex;align-items:center;gap:6px;font-size:10px;color:#646452}
       .npl-context>i{flex:none;width:64px;height:6px;border-radius:3px;background:#00000018;overflow:hidden}
@@ -151,7 +156,7 @@ window.__ModuleLoader__.load({
       .npl-floor .npl-figure .npl-inspector{bottom:8cqw}
       .npl-floor .npl-figure[data-upper="true"] .npl-inspector{top:3.6cqw;bottom:auto}
       .npl-floor .npl-figure .npl-nameplate,.npl-floor .npl-figure .npl-action{transform:translateX(-50%)}
-            .npl-floor .npl-figure .npl-inspector{transform:translateX(-50%)}
+      .npl-floor :is(.npl-cell,.npl-figure) .npl-inspector{transform:translateX(clamp(calc(4px - var(--anchor-x)),-50%,calc(100cqw - var(--anchor-x) - 100% - 4px)))}
       .npl-equipment{position:absolute;transform:translate(-50%,-50%);width:.62cqw;height:.34cqw;background:var(--lamp-color);box-shadow:0 0 .6cqw .2cqw var(--lamp-color);animation:npl-instrument 1.4s steps(3) infinite;pointer-events:none}
       @keyframes npl-instrument{0%,100%{opacity:.3}50%{opacity:1}}
       .npl-envelope{display:none;position:absolute;z-index:6;width:13px;height:9px;pointer-events:none;background:linear-gradient(35deg,transparent 46%,#856144 48% 53%,transparent 55%) left/50% 100%,linear-gradient(-35deg,transparent 46%,#856144 48% 53%,transparent 55%) right/50% 100%,#ffe7a4;background-repeat:no-repeat;border:1px solid #624932;box-shadow:0 0 5px #ffd384;transform:translate(-50%,-110%)}
@@ -201,6 +206,7 @@ window.__ModuleLoader__.load({
 
     function activity(agent) {
       if (agent.status === 'blocked') return '卡住';
+      if (agent.status === 'running' && (!agent.action || (agent.tool && agent.deviceActive === false))) return '在岗工作';
       return agent.action || agent.activity || (agent.status === 'running' ? '在干' : '空闲');
     }
 
@@ -286,6 +292,7 @@ window.__ModuleLoader__.load({
       };
 
       const onWheel = (event) => {
+        if (event.target?.closest?.('.npl-inspector')) return;
         event.preventDefault();
         measure();
         const rect = viewport.getBoundingClientRect();
@@ -295,7 +302,7 @@ window.__ModuleLoader__.load({
       };
       const onPointerDown = (event) => {
         if (event.pointerType === 'mouse' && event.button !== 0) return;
-        if (event.target && event.target.closest && event.target.closest('a,button,select,input,textarea,label')) return;
+        if (event.target && event.target.closest && event.target.closest('a,button,select,input,textarea,label,.npl-inspector')) return;
         measure();
         drag.id = event.pointerId;
         drag.x = event.clientX;
@@ -350,6 +357,7 @@ window.__ModuleLoader__.load({
         reset();
       };
       const onKeyDown = (event) => {
+        if (event.target?.closest?.('.npl-inspector')) return;
         const step = event.shiftKey ? 120 : 40;
         if (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'ArrowUp' || event.key === 'ArrowDown') {
           event.preventDefault();
@@ -449,11 +457,28 @@ window.__ModuleLoader__.load({
       });
     }
 
-    function AgentFigure({ agent, spot, ticket, inAisle, upperRow, resting }) {
+    function SessionWork({ agent, tickets = [], label }) {
+      return h('div', { className: 'npl-session-work' },
+        h('span', { title: agent.id }, '当前会话 · ' + (agent.realName || agent.name || agent.id)),
+        h('small', null, [label, agent.deviceActive && agent.tool].filter(Boolean).join(' · ')),
+        tickets.length ? tickets.map(t => h('span', { key: t.id }, '在做 · ' + t.id + ' · ' + t.title))
+          : h('small', null, '暂无在做工单'));
+    }
+
+    function RoleHistory({ memory }) {
+      return h('section', { className: 'npl-role-history' },
+        h('b', null, '岗位近况 · 最近三件事'),
+        memory?.length ? h('ol', null, memory.map((m, index) =>
+          h('li', { key: index }, h('span', null, m.title),
+            h('small', null, [m.result === 'completed' ? '已完成' : m.result, m.summary || '未记录结论'].filter(Boolean).join(' · ')))))
+          : h('small', null, '暂无岗位记录'));
+    }
+
+    function AgentFigure({ agent, spot, tickets, memory, inAisle, upperRow, resting }) {
       const pose = resting ? 'coffee' : spritePose(agent);
       const label = resting ? '茶水间待命' : activity(agent);
       const bubble = agent.bubble && Date.now() - agent.bubble.at < 120000 ? agent.bubble.text : '';
-      return h('details', { className: 'npl-figure' + (inAisle ? ' npl-standing' : ''), style: spot,
+      return h('details', { className: 'npl-figure' + (inAisle ? ' npl-standing' : ''), style: spot && { ...spot, '--anchor-x': parseFloat(spot.left) + 'cqw' },
         'data-facing': 'right',
         'data-busy': agent.status === 'running' ? 'true' : undefined,
         'data-location': resting ? 'pantry' : inAisle ? 'aisle' : 'desk',
@@ -467,9 +492,9 @@ window.__ModuleLoader__.load({
         h('div', { className: 'npl-inspector' },
           h('div', { className: 'npl-identity' }, h(Sprite, { agent, pose: 'idle', portrait: true }), h('strong', null, agent.name)),
           h('span', null, [resting ? '茶水间' : agent.station || '过道', agent.roleLabel, agent.parent ? '子智能体' : '主智能体', agent.preset].filter(Boolean).join(' · ')),
-          h('span', null, [label, agent.tool].filter(Boolean).join(' · ')),
+          h(SessionWork, { agent, tickets, label }),
           agent.parent ? h('span', null, '上级 · ' + agent.parent) : null,
-          ticket ? h('span', null, ticket.id + ' · ' + ticket.title) : null,
+          memory ? h(RoleHistory, { memory }) : null,
           agent.cwd ? h('small', null, agent.cwd) : null,
           agent.context
             ? h('span', { className: 'npl-context', title: `${agent.context.pressureTokens} / ${agent.context.contextWindow} tokens` },
@@ -505,24 +530,31 @@ window.__ModuleLoader__.load({
           ' · ', h('a', { href: 'https://api-docs.deepseek.com/zh-cn/quick_start/pricing/', target: '_blank', rel: 'noopener noreferrer' }, '计价依据')));
     }
 
-    function Workstation({ station, art, agent, layout, job, onAssign, finance }) {
+    function Workstation({ station, art, agent, layout, job, onAssign, finance, members, workByOwner, restingIds, memory }) {
+      const pin = project(layout, art.pin);
       const waiting = agent && ((agent.tool === 'ask_user' && agent.deviceActive !== false) || agent.status === 'blocked');
-      return h('details', { className: 'npl-cell npl-pin', style: position(project(layout, art.pin)) },
+      return h('details', { className: 'npl-cell npl-pin', 'data-upper': pin[1] < 50 ? 'true' : undefined, style: { ...position(pin), '--anchor-x': pin[0] + 'cqw' } },
         h('summary', { title: job.label + ' · 查看工位' },
           h('i', { className: 'npl-pin-light', 'data-state': waiting ? 'waiting' : agent ? 'present' : 'empty' }),
           h('b', null, station.id), job.short + '岗'),
-        h('div', { className: 'npl-inspector' }, h('strong', null, job.label),
+        h('div', { className: 'npl-inspector' }, h('strong', null, [job.name, job.label].filter(Boolean).join(' · ')),
           h('span', null, job.duty), h('span', null, '交付 · ' + job.output),
-          h('small', null, [layout.zones?.[art.zone]?.name, art.props].filter(Boolean).join(' · ')), h('span', null, agent ? agent.name + ' · ' + activity(agent) : '空工位'),
+          h('small', null, [layout.zones?.[art.zone]?.name, art.props].filter(Boolean).join(' · ')),
+          agent && !members.includes(agent) ? h(SessionWork, { agent, tickets: workByOwner.get(agent.id), label: '借用工位 · ' + activity(agent) }) : null,
+          members.length ? members.map(member => h(SessionWork, { key: member.id, agent: member, tickets: workByOwner.get(member.id),
+            label: restingIds.has(member.id) ? '茶水间待命' : activity(member) }))
+            : h('small', null, '当前无岗位会话' + (agent ? '' : ' · 空工位')),
+          h(RoleHistory, { memory }),
           job.id === 'finance' && finance ? h('strong', null, '模型费估算 · ' + expenseAmount(finance)) : null,
           job.id === 'finance' ? h('a', { href: '#npl-finance' }, '查看财务账本') : null,
           onAssign ? h('button', { type: 'button', className: 'npl-btn npl-btn-mini', onClick: () => onAssign(job.id) }, '按此岗位派活') : null));
     }
 
-    function Floor({ stations, liveAgents, aisle, tickets, events, preview, layout, team, onAssign, onTalk, finance }) {
+    function Floor({ stations, liveAgents, aisle, roleSeats = [], tickets, events, preview, layout, team, onAssign, onTalk, finance }) {
       const deskJobs = new Map(Object.entries(team).map(([id, job]) => [job.station, { ...job, id }]));
+      const members = [...liveAgents, ...aisle];
       const pantry = layout.zones?.pantry;
-      const resting = pantry?.places ? [...liveAgents, ...aisle].filter(a => a.status === 'idle' && !a.deviceActive && !a.action).sort((a,b) => a.id.localeCompare(b.id)) : [];
+      const resting = pantry?.places ? members.filter(a => a.status === 'idle' && !a.deviceActive && !a.action).sort((a,b) => a.id.localeCompare(b.id)) : [];
       const visibleResting = resting.slice(0, pantry?.places?.length ?? 0);
       const restingIds = new Set(resting.map(a => a.id));
       const atDesks = liveAgents.filter(a => !restingIds.has(a.id));
@@ -530,7 +562,23 @@ window.__ModuleLoader__.load({
       const occupants = new Map(atDesks.map(a => [a.station, a]));
       const seats = new Map(atDesks.map(a => [a.id, layout.stations[a.station]]));
       visibleResting.forEach((a,i) => seats.set(a.id, { foot: pantry.places[i] }));
-      const ownerTickets = new Map(tickets.map(t => [t.owner, t]));
+      const workByOwner = new Map();
+      for (const ticket of tickets) {
+        if (!ticket.owner || ticket.status !== 'working') continue;
+        if (!workByOwner.has(ticket.owner)) workByOwner.set(ticket.owner, []);
+        workByOwner.get(ticket.owner).push(ticket);
+      }
+      const history = new Map();
+      for (const seat of roleSeats) {
+        const role = seat.deskRole ?? seat.role;
+        const records = [...(history.get(role) ?? []), ...(seat.memory ?? [])];
+        history.set(role, records.sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 3));
+      }
+      const roleOfMember = a => a.deskRole ?? a.role ?? (a.station === 'S0' ? 'lead' : null);
+      const figureProfile = agent => {
+        const role = roleOfMember(agent);
+        return { tickets: workByOwner.get(agent.id), memory: team[role] ? history.get(role) ?? [] : undefined };
+      };
       const exchange = events.find(e => e.type === 'handover' && seats.get(e.from) && seats.get(e.to));
       const showExchange = exchange && Date.now() - exchange.at < 8500;
       const start = exchange && project(layout, seats.get(exchange.from).foot);
@@ -576,14 +624,18 @@ window.__ModuleLoader__.load({
             pantry?.places ? h('details', { className: 'npl-pin npl-pantry', style: position(project(layout, pantry.marker)) },
               h('summary', null, '茶水间 · ' + resting.length + ' 人待命'),
               h('div', { className: 'npl-inspector' }, resting.length ? resting.map(a =>
-                h('div', { key: a.id }, h('span', null, [a.roleLabel, a.name, a.realName].filter(Boolean).join(' · ')),
+                h('div', { key: a.id }, h('span', null, [a.roleLabel, a.name, a.realName].filter((value, index, parts) => value && parts.indexOf(value) === index).join(' · ')),
                   onTalk ? h('button', { className: 'npl-btn npl-btn-mini', type: 'button', onClick: () => onTalk(a.id) }, '递话') : null))
                 : '当前无人待命')) : null,
             Object.entries(layout.zones || {}).filter(([id]) => id !== 'pantry' || !pantry?.places).map(([id, zone]) => h('span', {
               key: id, className: 'npl-zone', style: { ...position(project(layout, zone.marker)), '--zone-color': zone.color },
             }, zone.name)),
-            stations.filter(s => layout.stations[s.id] && deskJobs.has(s.id)).map(station =>
-              h(Workstation, { key: station.id, station, layout, finance, job: deskJobs.get(station.id), onAssign, art: layout.stations[station.id], agent: occupants.get(station.id) })),
+            stations.filter(s => layout.stations[s.id] && deskJobs.has(s.id)).map(station => {
+              const job = deskJobs.get(station.id);
+              return h(Workstation, { key: station.id, station, layout, finance, job, onAssign, art: layout.stations[station.id],
+                agent: occupants.get(station.id), members: members.filter(a => roleOfMember(a) === job.id),
+                workByOwner, restingIds, memory: history.get(job.id) });
+            }),
             atDesks.map(agent => {
               const art = layout.stations[agent.station];
               if (!art?.lamp || !agent.deviceActive || agent.tool === 'ask_user' || agent.status === 'blocked') return null;
@@ -592,15 +644,15 @@ window.__ModuleLoader__.load({
             atDesks.map(agent => {
               const art = layout.stations[agent.station];
               return art ? h(AgentFigure, { key: agent.id, agent, spot: position(project(layout, art.foot)),
-                upperRow: project(layout, art.foot)[1] < 50, ticket: ownerTickets.get(agent.id) }) : null;
+                upperRow: project(layout, art.foot)[1] < 50, ...figureProfile(agent) }) : null;
             }),
             visibleResting.map((agent, i) =>
-              h(AgentFigure, { key: agent.id, agent, resting: true, spot: position(project(layout, pantry.places[i])), ticket: ownerTickets.get(agent.id) })),
+              h(AgentFigure, { key: agent.id, agent, resting: true, spot: position(project(layout, pantry.places[i])), ...figureProfile(agent) })),
             exchange && (preview || showExchange) ? h('span', { key: exchange.id, className: 'npl-envelope' + (showExchange ? ' npl-transit' : ''),
               style: { '--from-x': start[0]+'%', '--from-y': start[1]+'%', '--to-x': end[0]+'%', '--to-y': end[1]+'%' },
               'aria-hidden': true }) : null)),
         inAisle.length ? h('div', { className: 'npl-aisle' }, h('b', null, '过道 · ' + inAisle.length),
-          inAisle.map(agent => h(AgentFigure, { key: agent.id, agent, inAisle: true, ticket: ownerTickets.get(agent.id) }))) : null);
+          inAisle.map(agent => h(AgentFigure, { key: agent.id, agent, inAisle: true, ...figureProfile(agent) }))) : null);
     }
 
     const baseName = (path) => String(path || '').split('/').filter(Boolean).pop() || path || '未命名';
@@ -895,7 +947,7 @@ window.__ModuleLoader__.load({
             'section',
             { className: 'npl-main' },
             stations.length && snap.officeLayout && snap.team
-              ? h(Floor, { stations, liveAgents, aisle, tickets, events, preview: props?.preview, layout: snap.officeLayout, team: snap.team, finance: snap.finance, onTalk: props?.preview ? null : chooseRecipient, onAssign: props?.preview ? null : chooseRole })
+              ? h(Floor, { stations, liveAgents, aisle, roleSeats: snap.live?.seats, tickets, events, preview: props?.preview, layout: snap.officeLayout, team: snap.team, finance: snap.finance, onTalk: props?.preview ? null : chooseRecipient, onAssign: props?.preview ? null : chooseRole })
               : h('div', { className: 'npl-empty' }, (snap.employees || []).map(emp =>
                   h('div', { key: emp.id }, [emp.station, emp.name, emp.roleLabel, emp.duty].filter(Boolean).join(' · ')))),
             (snap.live?.seats || []).length

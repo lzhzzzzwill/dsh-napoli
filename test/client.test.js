@@ -197,7 +197,7 @@ test('页面能渲染真实快照里的工位、工单与事件', async () => {
   ];
   snap.live.agents = agents.map(([station, action], i) => ({ station, action, id: 'session-' + i, name: '会话' + i }));
   snap.live.aisle = [{ id: 'overflow', name: '过道员工', status: 'blocked' }];
-  snap.tickets = [{ id: 'T012', owner: 'session-1', title: '核对数据' }];
+  snap.tickets = [{ id: 'T012', owner: 'session-1', status: 'working', title: '核对数据' }];
   const figures = findAll(tree, 'npl-figure');
   assert.equal(figures.length, 7);
   assert.deepEqual(findAll(tree, 'npl-sprite').map(s => s.props['data-pose']),
@@ -327,4 +327,40 @@ test('茶水间列出全部待命成员，工作和等待答复的人留在岗�
   designer.status = 'running';
   designer.action = '打字';
   assert.equal(findAll(tree, 'npl-sprite')[0].props['data-pose'], 'typing');
+});
+
+test('角色档案按会话列在做工单、按岗位合并最近三条记忆', async () => {
+  const spec = await loadClient();
+  const React = miniReact();
+  let Panel;
+  spec.factory(() => React).apply({ slots: {
+    inject: (_key, fn) => fn(),
+    register: (slot, component) => { if (slot.name === 'main') Panel = component; },
+  } });
+  const snap = await realSnapshot();
+  snap.live.agents = [{ id: 'current', name: '朱莉娅', realName: '登录验收', role: 'qa', station: 'S5', status: 'running' }];
+  snap.live.aisle = [{ id: 'standby', name: '支付验收', role: 'qa', status: 'idle' }];
+  snap.live.seats = [
+    { role: 'qa', memory: [{ title: '弱网回归', at: 4, summary: '重试通过' }, { title: '键盘操作', at: 2 }] },
+    { role: 'tester', deskRole: 'qa', memory: [{ title: '支付复核', at: 3, summary: '退款通过' }, { title: '淘汰的记录', at: 1 }] },
+    { role: 'finance', memory: [{ title: '财务核算', at: 5 }] },
+  ];
+  snap.tickets = [
+    { id: 'T016', owner: 'current', title: '验证登录', status: 'working' },
+    { id: 'T017', owner: 'current', title: '已经收工', status: 'done' },
+    { id: 'T018', owner: 'another', title: '已移交工单', status: 'working' },
+  ];
+  const tree = React.createElement(Panel, { initialSnap: snap });
+  const profile = () => renderToText(findAll(tree, 'npl-cell').find(card => renderToText(card).includes('S5')));
+  let card = profile();
+  assert.match(card, /朱莉娅 · 测试工程师/);
+  assert.match(card, /当前会话 · 登录验收.*T016 · 验证登录/);
+  assert.match(card, /当前会话 · 支付验收.*茶水间待命/);
+  assert.match(card, /弱网回归.*重试通过.*支付复核.*退款通过.*键盘操作.*未记录结论/);
+  assert.doesNotMatch(card, /淘汰的记录|财务核算|T017|T018/);
+  snap.live.agents = [];
+  snap.live.aisle = [];
+  card = profile();
+  assert.match(card, /当前无岗位会话.*重试通过/);
+  assert.doesNotMatch(card, /登录验收|T016/);
 });

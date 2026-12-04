@@ -156,9 +156,10 @@ export function liveSnapshot(world, workspace = world.live?.workspace ?? null) {
     .filter(([, seat]) => seat && (seat.memory?.length || seat.name))
     .map(([role, seat]) => ({
       role,
+      deskRole: deskRoleFor(role),
       label: DISPATCH_ROLES?.[role]?.label ?? role,
       name: seat.name ?? null,
-      memory: (seat.memory ?? []).slice(0, 3).map((m) => ({ title: m.title, result: m.result, summary: m.summary ?? '' })),
+      memory: (seat.memory ?? []).slice(0, 3).map((m) => ({ title: m.title, result: m.result, summary: m.summary ?? '', at: m.at ?? null })),
     }));
 
   return {

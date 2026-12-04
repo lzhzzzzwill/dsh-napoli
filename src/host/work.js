@@ -83,7 +83,7 @@ export function bindSeat(world, role, childId, name) {
   const live = world.live;
   if (!live || !role || !childId) return undefined;
   live.seats = live.seats ?? {};
-  live.seats[role] = { childId: String(childId), name: name ?? null, at: Date.now() };
+  live.seats[role] = { ...live.seats[role], childId: String(childId), name: name ?? null, at: Date.now() };
   live.onChange?.();
   return live.seats[role];
 }

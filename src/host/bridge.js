@@ -64,7 +64,7 @@ export function mountBridge(ctx, world, { onChange } = {}) {
     const existing = live.agents[info.id];
     if (existing) return Object.assign(existing, patch);
     live.agents[info.id] = Object.assign(
-      { ...info, status: agent?.status ?? 'idle', since: Date.now(), activity: '' },
+      { ...info, status: typeof agent?.status === 'string' ? agent.status : 'idle', since: Date.now(), activity: '' },
       patch,
     );
     return live.agents[info.id];
