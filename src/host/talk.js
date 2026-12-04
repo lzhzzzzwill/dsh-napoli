@@ -23,13 +23,52 @@ function services(ctx) {
   };
 }
 
-/** 同树 root：DSH 的 sendMessage 只允许同一棵 subagent 树内的成员互发。 */
-function rootFor(subagents, agent) {
+/**
+ * 找一个"不是它本人"的发送方。
+ *
+ * DSH 的 sendMessage 要求 sender 和 target 是同一棵 subagent 树里的**两个**成员；
+ * 而 rootOf(一次性子代理) 会返回它自己，直接拿它当 sender 会报
+ * 「send_message requires another agent in the subagent tree」。
+ *
+ * 顺序：正在对话的那个 agent → 老板桌 → 任意在岗 agent → 该子树的 root。
+ * 一律排除 target 本人。
+ */
+function senderFor(ctx, world, target) {
+  const agents = ctx.get?.('agents');
+  const subagents = ctx.get?.('subagents');
+  const targetId = String(target?.id ?? '');
+  const candidates = [];
   try {
-    return subagents.rootOf(agent) ?? agent;
+    const initiator = agents?.currentInitiator?.();
+    if (initiator) candidates.push(initiator);
   } catch {
-    return agent;
+    /* 没有发起者就往下试 */
   }
+  const bossId = world.live?.bossId;
+  if (bossId) {
+    try {
+      const boss = agents?.get?.(bossId);
+      if (boss) candidates.push(boss);
+    } catch {
+      /* 忽略 */
+    }
+  }
+  try {
+    for (const agent of agents?.list?.() ?? []) candidates.push(agent);
+  } catch {
+    /* 忽略 */
+  }
+  try {
+    const root = subagents?.rootOf?.(target);
+    if (root) candidates.push(root);
+  } catch {
+    /* 忽略 */
+  }
+  for (const candidate of candidates) {
+    const id = String(candidate?.id ?? '');
+    if (id && id !== targetId) return candidate;
+  }
+  return undefined;
 }
 
 /** 把"名字或 id"解析成一个活着的 agent。 */
@@ -71,14 +110,18 @@ export async function sayTo(ctx, world, { target, text } = {}) {
   const agent = resolveTarget(ctx, world, target);
   if (!agent) return { ok: false, error: 'no-such-agent' };
 
-  const sender = rootFor(subagents, agent);
+  const sender = senderFor(ctx, world, agent);
+  if (!sender) return { ok: false, error: 'no-sender' };
   try {
     const messageId = await subagents.sendMessage(sender, agent.id, TEXT(body), {
       signal: AbortSignal.timeout(30000),
     });
     return { ok: true, messageId: String(messageId ?? ''), targetId: String(agent.id) };
   } catch (error) {
-    return { ok: false, error: `send-failed: ${error?.message ?? error}` };
+    const message = String(error?.message ?? error);
+    // 同一棵树里没别的成员可代发（或目标已经结束），这不是"发送失败"，是关系不成立
+    if (/another agent|subagent tree/i.test(message)) return { ok: false, error: 'not-in-tree' };
+    return { ok: false, error: `send-failed: ${message}` };
   }
 }
 
@@ -132,7 +175,8 @@ export async function handoverTicket(ctx, world, { ticketId, target, note } = {}
   const body = String(note ?? '').trim() ||
     `这张工单移交给你：${ticket.title}\n\n原任务说明：\n${ticket.spec || '（没有正文）'}`;
   try {
-    const sender = rootFor(subagents, agent);
+    const sender = senderFor(ctx, world, agent);
+    if (!sender) return { ok: false, error: 'no-sender' };
     await subagents.sendMessage(sender, agent.id, TEXT(body), { signal: AbortSignal.timeout(30000) });
     return { ok: true, ticketId: ticket.id, from, targetId: String(agent.id) };
   } catch (error) {

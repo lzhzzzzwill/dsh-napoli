@@ -323,6 +323,8 @@ export async function apply(ctx, config = {}) {
               'no-such-ticket': `没有这张工单：${args.ticket_id ?? '(未填)'}`,
               'no-subagent-service': '这个 profile 没有 subagent 服务',
               'already-owns': '这张单子已经在他手上了',
+              'not-in-tree': '不在同一棵子代理树里，或它已经结束，递不进去',
+              'no-sender': '找不到能代发的 agent',
             })[error] ?? error;
 
             if (args.action === 'interrupt') {
