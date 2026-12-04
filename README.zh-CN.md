@@ -65,3 +65,7 @@ npm test
 ```
 
 宿主入口是 `src/index.js`，页面在 `client.js`，岗位定义在 `src/core/team.js`。工单和岗位记忆默认保存在本地的 `data/live.json`。原创像素素材已随仓库提供。修改美术时，可用 Python 和 Pillow 运行 `scripts/draw-office.py` 与 `scripts/draw-napoli.py` 重新绘制。
+
+## 许可证
+
+本项目采用 [MIT 许可证](./LICENSE)。
