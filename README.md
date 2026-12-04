@@ -63,3 +63,7 @@ npm test
 ```
 
 The host entry point is `src/index.js`, the panel is in `client.js`, and desk roles are defined in `src/core/team.js`. Tickets and role memory are stored locally in `data/live.json` by default. The original pixel art ships with the repository. To redraw it, run `scripts/draw-office.py` and `scripts/draw-napoli.py` with Python and Pillow.
+
+## License
+
+This project is licensed under the [MIT License](./LICENSE).
