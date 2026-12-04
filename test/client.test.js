@@ -305,6 +305,72 @@ test('相机挂载：滚轮锚定缩放、拖动平移、复位回正面（无�
   camera.destroy();
 });
 
+test('人物与头像按宿主实际提供的 PNG 取帧，兼容无版本信息的旧快照', async t => {
+  const snap = await realSnapshot();
+  snap.live.agents = [{ id: 'example', name: '测试员', role: 'qa', station: 'S5', status: 'running' }];
+  const React = miniReact();
+  const createElement = React.createElement;
+  let floor, probing = false, detected;
+  React.createElement = (type, props, ...children) => {
+    const el = createElement(type, props, ...children);
+    if (type?.name === 'Floor') floor = el;
+    return el;
+  };
+  const useState = React.useState;
+  React.useState = initial => probing && initial === null ? [detected, value => { detected = value; }] : useState(initial);
+  React.useEffect = (fn, deps) => { if (probing && deps.length === 1 && deps[0] === undefined) fn(); };
+  let image;
+  const originalImage = globalThis.Image;
+  globalThis.Image = class { constructor() { image = this; } };
+  t.after(() => { if (originalImage) globalThis.Image = originalImage; else delete globalThis.Image; });
+  (await loadClient()).factory(() => React).apply({ slots: {
+    inject: (_key, fn) => fn(),
+    register: (slot, component) => { if (slot.name === 'main') component({ initialSnap: snap }); },
+  } });
+  const actor = () => findAll(floor, 'npl-figure')[0];
+  function check(file, columns, rows, firstFrame) {
+    const figure = actor();
+    for (const cls of ['npl-sprite', 'npl-portrait']) {
+      const style = findAll(figure, cls)[0].props.style;
+      assert.equal(style.backgroundImage, "url('/api/dsh-napoli/art/" + file + "')");
+      assert.equal(style.backgroundSize, columns * 100 + '% ' + rows * 100 + '%');
+      assert.equal(Math.round(parseFloat(style.backgroundPositionX) * (columns - 1) / 100), firstFrame);
+      assert.ok(parseFloat(style.backgroundPositionY) >= 0 && parseFloat(style.backgroundPositionY) <= 100);
+    }
+  }
+  check('characters-v2.png', 32, 27, 20);
+  delete floor.props.layout.characterAtlas;
+  probing = true;
+  for (const [width, height, columns, rows, first] of [[160,5760,4,144,0], [160,4480,4,112,0], [1280,1080,32,27,20]]) {
+    detected = null;
+    actor();
+    assert.equal(image.src, '/api/dsh-napoli/art/characters.png');
+    Object.assign(image, { naturalWidth: width, naturalHeight: height });
+    image.onload();
+    check('characters.png', columns, rows, first);
+  }
+});
+
+test('走动时按屏幕上的路段转身，垂直路段维持朝向，派活中断两段动画', async () => {
+  const { walkFigure } = (await loadClient()).factory(() => miniReact());
+  const animations = [];
+  function animate(frames, timing) {
+    const animation = { frames, timing, cancel() { this.cancelled = true; } };
+    animations.push(animation);
+    return animation;
+  }
+  const node = { dataset: {}, animate, querySelector: () => ({ animate }) };
+  const stop = walkFigure(node, '[[30,5],[20,10],[20,15]]', '[[35,20],[20,15]]');
+  const [movement, facing] = animations;
+  assert.deepEqual(movement.frames.map(f => f.left), ['30%','20%','20%','35%']);
+  assert.deepEqual(facing.frames.map(f => f.transform.endsWith('scaleX(-1)')), [true,true,false,false]);
+  assert.ok(facing.frames.every((f,i) => f.offset === movement.frames[i].offset && f.easing === 'steps(1,end)'));
+  assert.deepEqual(facing.timing, movement.timing);
+  stop();
+  assert.ok(movement.cancelled && facing.cancelled);
+  assert.equal(node.dataset.walking, undefined);
+});
+
 test('茶水间和会议室列出各自成员，执行任务和等待答复的人留在岗位', async () => {
   const spec = await loadClient();
   const React = miniReact();

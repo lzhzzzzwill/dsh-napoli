@@ -1,4 +1,5 @@
 {
+  "characterAtlas": "characters-v2.png",
   "size": [600, 360],
   "origin": [264, 61],
   "extent": [156, 120],

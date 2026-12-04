@@ -210,26 +210,34 @@ def desks():
     atlas.save("desks.png")
 
 
-# Each role has an authored outline and two coordinated palettes. Four frames per pose.
+# Each role occupies a four-frame strip across the atlas, with variants stacked below.
 POSES = ["idle", "typing", "reading", "thinking", "asking", "handoff", "walk", "desk", "coffee"]
 # Hair, hair light, fabric, fabric light, accent, skin, skin shadow.
 WARDROBE = [
     [("51495a","b7b5bb","334f65","678395","dcab62","ddaa87","be8569"),
-     ("413e45","9e9389","465850","839789","cf9a78","bd8566","985f51")],
+     ("413e45","9e9389","465850","839789","cf9a78","bd8566","985f51"),
+     ("aaa5a8","e4dfd0","824e42","cc8065","e5bd73","b87d61","955d50")],
     [("513937","a56a4e","bd833e","e7bd71","3f706d","f1c19d","d49678"),
-     ("49383c","895b61","918554","c5ba7d","80596b","d39a79","af725f")],
+     ("49383c","895b61","918554","c5ba7d","80596b","d39a79","af725f"),
+     ("41363e","82626b","426a83","7da9b6","e4b855","e9af8b","bd806d")],
     [("5f3d56","aa6e84","557b91","96b4c3","dc826e","e9b798","c28770"),
-     ("48445a","867b9f","6a7773","a8b6a3","cf9d59","bf876d","9f6755")],
+     ("48445a","867b9f","6a7773","a8b6a3","cf9d59","bf876d","9f6755"),
+     ("44383b","8b6162","b66d48","eca673","518779","bd886d","965f54")],
     [("393940","73646b","3e8682","81b8aa","ecb85e","c58c67","a46750"),
-     ("4b3b36","91634c","537799","8caec8","dc9275","e6af89","bc826b")],
+     ("4b3b36","91634c","537799","8caec8","dc9275","e6af89","bc826b"),
+     ("4b4045","947568","68774d","adb480","e7ad66","e2b492","b8876c")],
     [("593e34","ac7353","a87f65","dbb79a","3f6170","dfb292","b67d61"),
-     ("423c38","82766b","808b77","b4ba9f","43536a","c98f6d","a46e57")],
+     ("423c38","82766b","808b77","b4ba9f","43536a","c98f6d","a46e57"),
+     ("433c46","82758c","475576","878eae","d5927c","bf8565","995f51")],
     [("383745","71647c","647787","b3c9c8","78ae80","bc856b","9b6356"),
-     ("503b3f","96646a","7b7083","c3b7c3","dfaa65","e8b298","bd8470")],
+     ("503b3f","96646a","7b7083","c3b7c3","dfaa65","e8b298","bd8470"),
+     ("594239","a3795d","407c83","91bdbe","d87259","eac29d","c69273")],
     [("583d33","a67148","ad6455","db9475","e6bb58","ebba91","c68b6a"),
-     ("343d43","67777d","497c80","87aea3","f1b77f","c59176","a36f5a")],
+     ("343d43","67777d","497c80","87aea3","f1b77f","c59176","a36f5a"),
+     ("413841","78616b","a35654","de8e77","55889b","cc9674","aa715c")],
     [("423b38","8f7c6e","446767","91a89c","e0b774","deb895","b88d74"),
-     ("493b44","917a86","6c586d","b09ba8","e2bd85","c99678","a47760")],
+     ("493b44","917a86","6c586d","b09ba8","e2bd85","c99678","a47760"),
+     ("594641","a17d66","618078","a2b9a7","dda85b","eabd98","c58c73")],
 ]
 FRAME = 40
 
@@ -272,13 +280,20 @@ def character(role, variant, pose, frame):
             t.poly([(x+1,26+dy),(x+4,26+dy),(x+3+stride,34),(x+1+stride,34)],pants)
             t.box(x+stride,35,7,2,ink); t.box(x+stride+3,35,3,1,cream if role in (2,3,5) else sole)
 
-    if role==6:  # Braided length behind the shoulder.
+    if variant == 2:
+        if role == 2:  # Two coiled buns behind a tied headband.
+            for x,y in ((6,7),(10,3)):
+                oval(x,y,8,8,hair,ink); oval(x+2,y+1,3,3,shine)
+        elif role == 4:  # A low ponytail falls over the back of the collar.
+            shape([(12,10),(16,13),(13,20),(9,23),(7,22),(9,17),(8,14)],hair)
+            stroke([(11,14),(12,17),(10,20)],shine); rect(10,13,5,2,accent)
+    elif role==6:  # Braided length behind the shoulder.
         for x,y in [(12,12),(10,16),(9,20),(8,23)]:
             oval(x-2,y,6,6,hair,ink); rect(x-1,y+1,2,1,shine)
         rect(6,27,4,2,accent)
-    if role==1:
+    elif role==1:
         oval(8,5,11,11,hair,ink); oval(10,6,6,4,shine); rect(13,11,4,2,accent)
-    if role==5:
+    elif role==5:
         oval(10,1,13,9,hair,ink); oval(12,2,7,4,shine)
     shoulder=12-broad
     shape([(shoulder+2,18),(22,17),(27+broad,20),(28+broad,25),
@@ -286,7 +301,33 @@ def character(role, variant, pose, frame):
     shape([(shoulder+2,19),(22,18),(26+broad,21),(27+broad,24),
            (24,25),(24,28),(14,28),(shoulder+1,25),(shoulder,22)],coat)
     rect(shoulder+2,21,2,5,light)
-    if role==0:  # structured jacket, lapels and pocket square
+    if variant == 2:  # Layer each outfit over the torso, below the hands and props.
+        if role == 0:  # Double-breasted café blazer.
+            stroke([(15,19),(20,22),(18,28)],light)
+            for y in (23,26):
+                for x in (16,22): rect(x,y,2,1,accent)
+        elif role == 1:  # Sailor collar and scarf tails.
+            shape([(13,19),(25,19),(20,24)],cream)
+            stroke([(14,20),(20,23),(24,20)],accent); rect(19,24,2,4,accent)
+        elif role == 2:  # Canvas apron with a paintbrush in the bib pocket.
+            rect(15,19,2,6,accent); rect(22,19,2,6,accent); rect(14,23,12,6,accent)
+            rect(17,24,5,3,light); rect(20,21,1,4,cream)
+        elif role == 3:  # Quilted gilet with a contrasting zip.
+            for y in (21,24,27): rect(14,y,11,1,light)
+            rect(19,19,2,10,ink); rect(20,22,1,2,accent)
+        elif role == 4:  # Indigo chore jacket, twin patch pockets.
+            rect(18,19,3,9,light)
+            for x in (13,22): rect(x,22,4,4,light); rect(x,23,4,1,coat)
+        elif role == 5:  # Wide diagonal stripe on a cycling jersey.
+            shape([(11,21),(13,19),(27,24),(26,27)],cream)
+            stroke([(13,21),(25,25)],accent)
+        elif role == 6:  # Camera hanging from a woven neck strap.
+            stroke([(14,19),(18,25),(24,19)],cream)
+            rect(14,24,10,6,ink); rect(15,24,3,1,light); oval(17,24,6,6,accent,ink)
+        else:  # Cable-knit cardigan with a bow tie.
+            rect(18,19,4,9,cream); stroke([(15,19),(19,26),(24,19)],light)
+            rect(17,20,2,2,accent); rect(21,20,2,2,accent); rect(19,21,2,1,ink)
+    elif role==0:  # structured jacket, lapels and pocket square
         shape([(16,19),(23,19),(20,25)],cream)
         shape([(19,20),(21,20),(20,24)],accent)
         stroke([(15,19),(16,22),(18,22),(17,24),(20,26)],light)
@@ -326,7 +367,37 @@ def character(role, variant, pose, frame):
     oval(12,11,4,4,skin); rect(22,16,2,1,shade)
     eye=1 if frame==3 and pose in ('idle','reading') else 2
     rect(19,12,2,eye,ink); rect(25,12,1,eye,ink); rect(23,14,1,1,shade)
-    if role==0:
+    if variant == 2:
+        if role == 0:  # Silver swept-back wave and cropped sides.
+            shape([(10,13),(9,8),(12,5),(10,4),(16,1),(23,2),(28,5),(26,8),(19,8),(14,12),(14,15)],hair)
+            stroke([(11,7),(16,3),(22,3),(26,5)],shine); rect(12,10,2,4,shine)
+        elif role == 1:  # Blunt bob, gold barrette.
+            shape([(9,16),(10,7),(13,3),(22,2),(27,6),(28,10),(24,10),(23,8),(22,10),(16,10),(16,17),(11,19)],hair)
+            stroke([(11,13),(12,7),(15,5)],shine); rect(12,9,5,2,accent)
+        elif role == 2:
+            shape([(10,13),(10,7),(14,3),(21,2),(26,6),(27,9),(23,8),(17,9),(14,14)],hair)
+            shape([(10,9),(13,5),(19,4),(24,5),(25,7),(18,6),(13,9),(11,12)],accent)
+            rect(8,8,4,2,cream); rect(7,6,2,3,accent)
+        elif role == 3:  # Ribbed ochre watch cap with a folded brim.
+            oval(10,2,16,14,accent,ink)
+            for x in (14,18,22): rect(x,5,1,5,light)
+            rect(9,9,19,4,ink); rect(10,10,17,2,accent); rect(21,10,3,2,cream)
+        elif role == 4:
+            shape([(10,12),(11,7),(14,4),(22,3),(27,6),(26,8),(21,7),(17,9),(14,13)],hair)
+            stroke([(12,8),(17,5),(22,5)],shine); rect(15,15,1,2,cream)
+        elif role == 5:  # Short hair under a forward cycling cap.
+            oval(10,3,17,11,hair); oval(10,2,17,10,coat,ink)
+            shape([(10,8),(24,7),(30,8),(32,10),(25,11),(23,9),(11,11)],accent)
+            stroke([(16,4),(20,3),(24,5)],cream)
+        elif role == 6:  # Wide sunhat and its ribbon.
+            oval(11,3,15,9,accent,ink); rect(12,8,13,2,cream)
+            shape([(6,11),(10,9),(25,8),(31,9),(33,11),(29,12),(17,11),(8,13)],ink)
+            stroke([(8,11),(14,10),(25,9),(30,10)],accent); rect(11,12,3,4,hair)
+        else:  # Soft curls and a wire moustache.
+            for x,y in ((10,7),(11,4),(15,2),(20,3),(23,5)):
+                oval(x,y,6,6,hair); rect(x+2,y+1,2,1,shine)
+            stroke([(19,16),(22,15),(23,16),(25,15),(27,16)],hair)
+    elif role==0:
         shape([(11,14),(10,8),(12,5),(18,2),(25,3),(28,5),(25,8),(19,8),(16,10),(14,14)],hair)
         shape([(12,8),(14,5),(19,3),(25,4),(22,6),(17,6)],shine)
         rect(12,10,2,4,shine); rect(19,11,3,1,hair)
@@ -429,15 +500,15 @@ def character(role, variant, pose, frame):
 
 
 def characters():
-    rows=len(POSES)*2*len(WARDROBE)
-    sheet=Tile(FRAME*4,FRAME*rows)
+    rows=len(POSES)*len(WARDROBE[0])
+    sheet=Tile(FRAME*4*len(WARDROBE),FRAME*rows)
     for role,variants in enumerate(WARDROBE):
         for variant in range(len(variants)):
             for n,pose in enumerate(POSES):
-                row=(role*2+variant)*len(POSES)+n
+                row=variant*len(POSES)+n
                 for frame in range(4):
-                    sheet.im.alpha_composite(character(role,variant,pose,frame),(FRAME*frame,FRAME*row))
-    sheet.save("characters.png")
+                    sheet.im.alpha_composite(character(role,variant,pose,frame),(FRAME*(role*4+frame),FRAME*row))
+    sheet.save("characters-v2.png")
 
 
 if __name__ == "__main__":

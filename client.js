@@ -78,8 +78,8 @@ window.__ModuleLoader__.load({
       .npl-figure summary::-webkit-details-marker{display:none}
       /* 地板转，人不倒：精灵以脚底为轴反向抵消，和铭牌一样。
          * 这就是“平面旋转”：转的是桌面上的那张图，站着的人永远朝上。 */
-      .npl-figure .npl-sprite{left:.1cqw;top:2cqw;width:6.6667cqw;aspect-ratio:1;background-image:url('/api/dsh-napoli/art/characters.png');image-rendering:pixelated;animation:npl-frames var(--frame-dur,.92s) steps(4,jump-none) infinite;transform-origin:50% 100%}
-      @keyframes npl-frames{from{background-position-x:0%}to{background-position-x:100%}}
+      .npl-figure .npl-sprite{left:.1cqw;top:2cqw;width:6.6667cqw;aspect-ratio:1;background-repeat:no-repeat;image-rendering:pixelated;animation:npl-frames var(--frame-dur,.92s) steps(4,jump-none) infinite;transform-origin:50% 100%}
+      @keyframes npl-frames{from{background-position-x:var(--first-frame)}to{background-position-x:var(--last-frame)}}
       .npl-nameplate,.npl-action,.npl-speech{transform:translateX(-50%);white-space:nowrap;text-align:center}
       .npl-nameplate{top:9cqw;line-height:1.4;border-radius:3px}
       .npl-nameplate{display:flex;align-items:center;gap:5px;padding:2px 6px;background:#364b42;color:#fff3d7;font-weight:550;font-size:clamp(10px,1.6cqw,14px);box-shadow:0 2px #906e50;max-width:22cqw}
@@ -107,7 +107,7 @@ window.__ModuleLoader__.load({
       .npl-standing .npl-nameplate{font-size:11px;max-width:130px}
       .npl-standing .npl-action{color:inherit}
       .npl-identity{display:flex;align-items:center;gap:8px}
-      .npl-portrait{display:block;flex:none;width:56px;height:56px;background:#d8e6da url('/api/dsh-napoli/art/characters.png') no-repeat;image-rendering:pixelated;border-radius:4px}
+      .npl-portrait{display:block;flex:none;width:56px;height:56px;background:#d8e6da no-repeat;image-rendering:pixelated;border-radius:4px}
       .npl-standing .npl-speech{display:none}
       .npl-standing .npl-inspector{bottom:100%;left:0;transform:none;min-width:120px}
       .npl-side{width:clamp(225px,22%,320px);box-sizing:border-box}
@@ -149,7 +149,6 @@ window.__ModuleLoader__.load({
       .npl-figure[data-walking] summary .npl-sprite{background-position-y:var(--walk-row)!important;animation-duration:.4s}
       .npl-floor .npl-figure summary{position:absolute;bottom:0;left:-2.05cqw;width:4.1cqw;height:5.7cqw}
       .npl-floor .npl-figure .npl-sprite{left:50%;top:100%;width:6.6667cqw;transform:translate(-50%,-95%);filter:drop-shadow(1px 1px 0 #65513a66)}
-      .npl-floor .npl-figure[data-facing=left] .npl-sprite{transform:translate(-50%,-95%) scaleX(-1)}
       .npl-floor .npl-figure summary::before{content:"";position:absolute;left:.5cqw;bottom:-.26cqw;width:3.1cqw;height:.86cqw;border-radius:50%;background:#15182070}
       .npl-floor .npl-figure .npl-nameplate,.npl-floor .npl-figure .npl-action{visibility:hidden}
       .npl-floor .npl-figure:is(:hover,:focus-within,[open]) .npl-nameplate{visibility:visible;left:50%;top:calc(100% + .3cqw);color:#fff0c9}
@@ -475,19 +474,50 @@ window.__ModuleLoader__.load({
     }
 
     const CAST = ['lead','product','design','frontend','backend','qa','growth','finance'];
-    function Sprite({ agent, pose, portrait = false }) {
+    const FRAMES_PER_POSE = 4;
+    const packedAtlas = { file: 'characters-v2.png', packed: true, variants: 3, poses: POSES.length };
+    // Older DSH hosts keep the original PNG in memory until the plugin reloads.
+    function useCharacterAtlas(file) {
+      const [detected, setDetected] = useState(null);
+      useEffect(() => {
+        if (file === packedAtlas.file) return;
+        const image = new Image();
+        const legacyFile = 'characters.png';
+        image.onload = () => {
+          const width = image.naturalWidth, height = image.naturalHeight;
+          if (width === 1280 && height === 1080) setDetected({ ...packedAtlas, file: legacyFile });
+          if (width === 160 && (height === 5760 || height === 4480))
+            setDetected({ file: legacyFile, packed: false, variants: 2, poses: height / (40 * CAST.length * 2) });
+        };
+        image.src = '/api/dsh-napoli/art/' + legacyFile;
+        return () => { image.onload = null; };
+      }, [file]);
+      return file === packedAtlas.file ? packedAtlas : detected;
+    }
+
+    function Sprite({ agent, pose, portrait = false, atlas }) {
+      const className = portrait ? 'npl-portrait' : 'npl-sprite';
+      if (!atlas) return h('span', { className, 'aria-hidden': true }, Array.from(agent.name || '·')[0]);
       // Appearance follows the session through seat reassignments and workspace changes.
       let hash = 0;
       for (const char of agent.id) hash = (Math.imul(hash, 31) + char.charCodeAt(0)) >>> 0;
       const role = CAST.indexOf(agent.deskRole ?? agent.role);
       const style = role >= 0 ? role : hash % CAST.length;
-      const look = style * 2 + (Math.floor(hash / CAST.length) % 2);
-      const rows = CAST.length * 2 * POSES.length;
-      const row = look * POSES.length + POSES.indexOf(pose);
+      const variant = Math.floor(hash / CAST.length) % atlas.variants;
+      const look = style * atlas.variants + variant;
+      const rows = (atlas.packed ? 1 : CAST.length) * atlas.variants * atlas.poses;
+      const columns = (atlas.packed ? CAST.length : 1) * FRAMES_PER_POSE;
+      const frameX = frame => (100 * ((atlas.packed ? style * FRAMES_PER_POSE : 0) + frame) / (columns - 1)) + '%';
+      const poseY = name => {
+        const index = POSES.indexOf(name);
+        const row = (atlas.packed ? variant : look) * atlas.poses + (index < atlas.poses ? index : 0);
+        return 100 * row / (rows - 1) + '%';
+      };
       return h('span', {
-        className: portrait ? 'npl-portrait' : 'npl-sprite', 'data-pose': pose, 'data-look': look, 'aria-hidden': true,
-        style: { backgroundSize: '400% ' + rows * 100 + '%', backgroundPositionY: (100 * row / (rows - 1)) + '%',
-          '--walk-row': (100 * (look * POSES.length + POSES.indexOf('walk')) / (rows - 1)) + '%',
+        className, 'data-pose': pose, 'data-look': look, 'aria-hidden': true,
+        style: { backgroundImage: "url('/api/dsh-napoli/art/" + atlas.file + "')", backgroundSize: columns * 100 + '% ' + rows * 100 + '%', backgroundPositionY: poseY(pose),
+          backgroundPositionX: frameX(0), '--first-frame': frameX(0), '--last-frame': frameX(FRAMES_PER_POSE - 1),
+          '--walk-row': poseY('walk'),
           '--frame-dur': pose === 'coffee' ? '3s' : pose === 'idle' ? '2.2s' : pose === 'walk' ? '.32s' : '.72s' },
       });
     }
@@ -509,7 +539,7 @@ window.__ModuleLoader__.load({
           : h('small', null, '暂无岗位记录'));
     }
 
-    function AgentFigure({ agent, spot, tickets, memory, inAisle, upperRow, rest, route }) {
+    function AgentFigure({ agent, spot, tickets, memory, inAisle, upperRow, rest, route, atlas }) {
       const pose = rest?.pose ?? spritePose(agent);
       const label = rest?.label ?? activity(agent);
       const location = rest?.area ?? (inAisle ? 'aisle' : 'desk');
@@ -524,18 +554,17 @@ window.__ModuleLoader__.load({
       const bubble = agent.bubble && Date.now() - agent.bubble.at < 120000 ? agent.bubble.text : '';
       return h('details', { ref: figure, className: 'npl-figure' + (inAisle ? ' npl-standing' : ''), style: spot && { ...spot, '--anchor-x': parseFloat(spot.left) + 'cqw' },
         'data-agent-id': agent.id, 'data-route': route, 'data-rest': rest?.area,
-        'data-facing': 'right',
         'data-busy': agent.status === 'running' ? 'true' : undefined,
         'data-location': location,
         'data-upper': upperRow ? 'true' : undefined },
         h('summary', { title: agent.name + ' · ' + label, 'aria-label': agent.name + '，' + label + '，查看详情' },
-          h(Sprite, { agent, pose }),
+          h(Sprite, { agent, pose, atlas }),
           bubble ? h('span', { className: 'npl-speech' }, bubble) : null,
           h('span', { className: 'npl-nameplate' },
             h('b', null, place), h('span', null, agent.name)),
           h('span', { className: 'npl-action' }, label)),
         h('div', { className: 'npl-inspector' },
-          h('div', { className: 'npl-identity' }, h(Sprite, { agent, pose: 'idle', portrait: true }), h('strong', null, agent.name)),
+          h('div', { className: 'npl-identity' }, h(Sprite, { agent, pose: 'idle', portrait: true, atlas }), h('strong', null, agent.name)),
           h('span', null, [place, agent.roleLabel, agent.parent ? '子智能体' : '主智能体', agent.preset].filter(Boolean).join(' · ')),
           h(SessionWork, { agent, tickets, label }),
           agent.parent ? h('span', null, '上级 · ' + agent.parent) : null,
@@ -624,10 +653,17 @@ window.__ModuleLoader__.load({
       }
       if (!distance) return;
       node.dataset.walking = 'true';
-      const animation = node.animate(frames.map(p => ({ left: p.x + '%', top: p.y + '%', offset: p.distance / distance })),
-        { duration: Math.min(6500, distance * 85), easing: 'linear' });
+      const timing = { duration: Math.min(6500, distance * 85), easing: 'linear' };
+      const animation = node.animate(frames.map(p => ({ left: p.x + '%', top: p.y + '%', offset: p.distance / distance })), timing);
+      // Mirror the sprite at each turn in screen space, keeping its feet anchored.
+      let direction = Math.sign(frames.find(p => p.x !== frames[0].x)?.x - frames[0].x) || 1;
+      const facing = node.querySelector('summary .npl-sprite').animate(frames.map((p, i) => {
+        const next = frames[i + 1];
+        if (next && next.x !== p.x) direction = Math.sign(next.x - p.x);
+        return { transform: 'translate(-50%,-95%) scaleX(' + direction + ')', offset: p.distance / distance, easing: 'steps(1,end)' };
+      }), timing);
       animation.onfinish = () => { delete node.dataset.walking; };
-      return () => { animation.cancel(); delete node.dataset.walking; };
+      return () => { animation.cancel(); facing.cancel(); delete node.dataset.walking; };
     }
     const cny = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY', minimumFractionDigits: 2, maximumFractionDigits: 6 });
     function expenseAmount(report, compact = false) {
@@ -725,6 +761,7 @@ window.__ModuleLoader__.load({
     }
 
     function Floor({ stations, liveAgents, aisle, roleSeats = [], tickets, events, preview, layout, team, onAssign, onTalk, finance, previewVisits }) {
+      const atlas = useCharacterAtlas(layout.characterAtlas);
       const deskJobs = new Map(Object.entries(team).map(([id, job]) => [job.station, { ...job, id }]));
       const members = [...liveAgents, ...aisle];
       const workByOwner = new Map();
@@ -828,14 +865,14 @@ window.__ModuleLoader__.load({
             }),
             members.map(agent => {
               const art = seats.get(agent.id);
-              return art ? h(AgentFigure, { key: agent.id, agent, rest: visits.get(agent.id), route: figureRoute(layout, art), spot: position(project(layout, art.foot)),
+              return art ? h(AgentFigure, { key: agent.id, agent, atlas, rest: visits.get(agent.id), route: figureRoute(layout, art), spot: position(project(layout, art.foot)),
                 upperRow: project(layout, art.foot)[1] < 50, ...figureProfile(agent) }) : null;
             }),
             exchange && (preview || showExchange) ? h('span', { key: exchange.id, className: 'npl-envelope' + (showExchange ? ' npl-transit' : ''),
               style: { '--from-x': start[0]+'%', '--from-y': start[1]+'%', '--to-x': end[0]+'%', '--to-y': end[1]+'%' },
               'aria-hidden': true }) : null)),
         inAisle.length ? h('div', { className: 'npl-aisle' }, h('b', null, '过道 · ' + inAisle.length),
-          inAisle.map(agent => h(AgentFigure, { key: agent.id, agent, inAisle: true, ...figureProfile(agent) }))) : null);
+          inAisle.map(agent => h(AgentFigure, { key: agent.id, agent, atlas, inAisle: true, ...figureProfile(agent) }))) : null);
     }
 
     const baseName = (path) => String(path || '').split('/').filter(Boolean).pop() || path || '未命名';

@@ -359,7 +359,7 @@ export async function apply(ctx, config = {}) {
   );
 
   // ── 侧边栏页面的数据通道 ─────────────────────────────────────────
-  for (const file of ['room.png', 'desks.png', 'characters.png', 'napoli-office.png', 'napoli-water.png', 'napoli-bay.png']) {
+  for (const file of ['room.png', 'desks.png', 'characters.png', officeLayout.characterAtlas, 'napoli-office.png', 'napoli-water.png', 'napoli-bay.png']) {
     const image = await readFile(new URL('./art/' + file, import.meta.url));
     install(() => ctx.webServer.register({
       kind: 'exact',

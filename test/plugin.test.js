@@ -321,7 +321,7 @@ test('按工作区过滤：只看当前工作区，坐不下的站过道', async
 test('办公室素材通过插件路由提供，图集尺寸与帧索引一致', async () => {
   const { ctx, routes } = makeCtx();
   await apply(ctx, { storeDir: null });
-  for (const [name, width, height] of [['room', 480, 246], ['napoli-office', 600, 360], ['desks', 76 * 7, 46], ['characters', 40 * 4, 40 * 9 * 16]]) {
+  for (const [name, width, height] of [['room', 480, 246], ['napoli-office', 600, 360], ['desks', 76 * 7, 46], ['characters', 160, 5760], ['characters-v2', 40 * 4 * 8, 40 * 9 * 3]]) {
     const route = routes.get('/api/dsh-napoli/art/' + name + '.png');
     route.handler({ method: 'GET' }, {
       writeHead(code, headers) {
