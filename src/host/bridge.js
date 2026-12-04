@@ -182,9 +182,12 @@ export function mountBridge(ctx, world, { onChange } = {}) {
     // 子 agent 可能已经下线（agent/disposed 先到），此时名册里没人，但工单必须收
     if (ticket && ticket.status !== 'done') {
       if (ticket.role) {
+        // 结论也记一句：下次同岗位派活时，子 agent 能知道"上次那件事最后怎么收的"
+        const summary = textOf({ content: info.lastAssistantMessage ?? [] }, 160);
         rememberSeat(world, ticket.role, {
           title: ticket.title,
           result: String(info.stopReason ?? 'completed'),
+          ...(summary ? { summary } : {}),
           at: Date.now(),
         });
       }

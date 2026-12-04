@@ -146,7 +146,7 @@ export function liveSnapshot(world, workspace = world.live?.workspace ?? null) {
       role,
       label: DISPATCH_ROLES?.[role]?.label ?? role,
       name: seat.name ?? null,
-      memory: (seat.memory ?? []).slice(0, 3).map((m) => ({ title: m.title, result: m.result })),
+      memory: (seat.memory ?? []).slice(0, 3).map((m) => ({ title: m.title, result: m.result, summary: m.summary ?? '' })),
     }));
 
   return {

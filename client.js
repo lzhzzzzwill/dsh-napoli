@@ -186,6 +186,9 @@ window.__ModuleLoader__.load({
       .npl-inspector .npl-btn{justify-self:start}
     `;
 
+    /** 产品名：界面上的名字。包名/槽位 id 仍叫 dsh-napoli（那是技术标识，不能混用）。 */
+    const PRODUCT = '那不勒斯事务所';
+
     const POSES = ['idle', 'typing', 'reading', 'thinking', 'asking', 'handoff', 'walk'];
     const ACTION_POSE = {
       '打字': 'typing', '敲命令': 'typing', '连远程': 'typing', '上网': 'typing',
@@ -906,7 +909,7 @@ window.__ModuleLoader__.load({
             'div',
             { className: 'npl-title' },
             h('span', { className: 'npl-brand' }, h(OfficeIcon, { size: 22 })),
-            'dsh-napoli',
+            PRODUCT,
           ),
           h(
             'div',
@@ -939,7 +942,8 @@ window.__ModuleLoader__.load({
                   snap.live.seats.map((seat) => h('div', { key: seat.role },
                     h('b', null, seat.label + (seat.name ? ' · ' + seat.name : '')),
                     (seat.memory || []).length
-                      ? seat.memory.map((m, i) => h('small', { key: i }, `${i + 1}. ${m.title}（${m.result}）`))
+                      ? seat.memory.map((m, i) => h('small', { key: i },
+                          `${i + 1}. ${m.title}（${m.result}）${m.summary ? ' → ' + m.summary : ''}`))
                       : h('small', null, '还没有记录'))))
               : null,
             h('details', { className: 'npl-directory' }, h('summary', null, '岗位分工与交付物'),

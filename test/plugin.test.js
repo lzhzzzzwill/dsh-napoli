@@ -857,3 +857,26 @@ test('岗位记忆：上一次的活会带进下一次同岗位的 prompt', asyn
   assert.ok(prompts[1].includes('completed'), '连结果也带上');
   assert.match(prompts[1], /验收支付页$/, '新任务在最后');
 });
+
+test('岗位记忆会记下上次的结论（lastAssistantMessage）', async () => {
+  const sessions = { get: (id) => ({ header: { id, cwd: '/w/p', origin: 'subagent', parentSession: 'root' } }) };
+  const agents = { list: () => [{ id: 'root' }], get: (id) => (id ? { id } : undefined), currentInitiator: () => ({ id: 'root' }) };
+  const subagents = { getProvider: () => ({ name: 'spawn' }), startActivation: async () => ({ childId: 'kid-m' }) };
+  const { ctx, tools, routes, handlers } = makeCtx({ services: { sessions, agents, subagents } });
+  await apply(ctx, { seed: 24, storeDir: null });
+  const fire = (name, ...args) => (handlers.get(name) ?? []).forEach((fn) => fn(...args));
+
+  fire('agent/created', { agent: { id: 'kid-m' } });
+  fire('subagent/start', { id: 'kid-m', parentSessionId: 'root', name: 'qa', prompt: { content: [{ type: 'text', text: '验收登录页' }] } });
+  fire('subagent/end', {
+    id: 'kid-m',
+    parentSessionId: 'root',
+    stopReason: 'completed',
+    lastAssistantMessage: [{ type: 'text', text: '通过：登录页无阻塞问题，只有 1 处文案建议。' }],
+  });
+
+  const { json } = await callRoute(routes.get('/api/dsh-napoli/state'));
+  const seat = json.live.seats.find((s) => s.role === 'tester' || s.role === 'qa');
+  assert.ok(seat, '岗位记忆里有这个座位');
+  assert.match(seat.memory[0].summary, /登录页无阻塞问题/, '结论被记下来了');
+});

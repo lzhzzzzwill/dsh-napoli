@@ -105,7 +105,7 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
   const memory = roleKey ? seatMemory(world, roleKey) : [];
   const memoryText = memory.length
     ? `你这个岗位最近做过这些活，沿用它们的做法和标准：\n${memory
-        .map((m, i) => `${i + 1}. ${m.title}（${m.result}）`)
+        .map((m, i) => `${i + 1}. ${m.title}（${m.result}）${m.summary ? ` → ${m.summary}` : ''}`)
         .join('\n')}`
     : '';
   const fullPrompt = [persona, memoryText, `任务：\n${text}`].filter(Boolean).join('\n\n');

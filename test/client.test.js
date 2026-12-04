@@ -162,7 +162,8 @@ test('页面能渲染真实快照里的工位、工单与事件', async () => {
   const tree = React.createElement(main.component, { initialSnap: snap });
   const text = renderToText(tree);
 
-  assert.ok(text.includes('dsh-napoli'), text.slice(0, 200));
+  assert.ok(text.includes('那不勒斯事务所'), '面板头用产品名，不是包名');
+  assert.ok(!text.includes('dsh-napoli 8'), '面板头不再显示包名');
   assert.ok(text.includes('文件筐'), '有文件筐区块');
   assert.ok(text.includes('派活'), '保留真实写操作：派活');
   assert.ok(text.includes('递话'), '有双向对话入口');
