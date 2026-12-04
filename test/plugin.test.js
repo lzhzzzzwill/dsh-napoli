@@ -907,3 +907,26 @@ test('工位显示的是岗位上固定的人名，不是子会话名', async ()
   assert.equal(seat.name, '朱莉娅', '工位上是这个岗位固定的人');
   assert.equal(seat.realName, 'qa-session-xyz', '真实会话名放在详情里');
 });
+
+test('执行中的测试岗跨工具与轮次固定在 S5，结束后进入待命状态', async () => {
+  const agents = { list: () => [{ id: 'older' }], currentInitiator: () => ({ id: 'kid' }) };
+  const { ctx, handlers, routes, tools } = makeCtx({ services: { agents } });
+  await apply(ctx, { storeDir: null });
+  const fire = (name, ...args) => handlers.get(name).forEach(fn => fn(...args));
+  const byId = async id => {
+    const { json } = await callRoute(routes.get('/api/dsh-napoli/state'));
+    return [...json.live.agents, ...json.live.aisle].find(a => a.id === id);
+  };
+  fire('subagent/start', { id: 'older', name: '测试工程师' });
+  fire('subagent/end', { id: 'older' });
+  fire('subagent/start', { id: 'kid', name: '测试工程师' });
+  await tools.find(t => t.name === 'office_status').execute({});
+  fire('agent/created', { agent: { id: 'kid' } });
+  fire('session/event', { id: 'kid' }, { type: 'turn/end' });
+  assert.equal((await byId('kid')).status, 'running');
+  assert.equal((await byId('kid')).station, 'S5');
+  fire('agent/error', { agent: { id: 'kid' }, error: '等待处理' });
+  assert.equal((await byId('kid')).status, 'blocked');
+  fire('subagent/end', { id: 'kid' });
+  assert.equal((await byId('kid')).status, 'idle');
+});

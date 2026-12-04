@@ -22,6 +22,7 @@ import { seatOf, seatMemory, bindSeat, openRealTicket } from './work.js';
 import { emit } from '../core/world.js';
 import { shortTitle } from './naming.js';
 import { DISPATCH_ROLES, personaFor } from '../core/roles.js';
+import { TEAM, personaOf } from '../core/team.js';
 
 const PROVIDER_CANDIDATES = ['spawn', 'in-process', 'spawn-in-process', 'process', 'local', 'default'];
 
@@ -101,7 +102,9 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
 
   // 岗位是"分配"的，不是猜的：只接受分工表里有的
   const roleKey = role && Object.hasOwn(DISPATCH_ROLES, role) ? String(role) : null;
-  const persona = personaFor(roleKey);
+  // 人设优先取"在岗团队"的岗位人设（8 个岗位都有）；
+  // 老的 5 岗位（秘书/策划/开发/测试/后勤）只给 demo 用，兜底即可。
+  const persona = TEAM[roleKey] ? personaOf(roleKey) : personaFor(roleKey);
   const memory = roleKey ? seatMemory(world, roleKey) : [];
   const memoryText = memory.length
     ? `你这个岗位最近做过这些活，沿用它们的做法和标准：\n${memory

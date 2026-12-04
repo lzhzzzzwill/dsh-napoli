@@ -20,4 +20,14 @@ const hints = [
   ['growth', /产品运营|用户运营|增长运营|运营复盘|\bgrowth\b/i], ['product', /产品经理|产品需求|需求文档|\bprd\b|product manager/i],
   ['lead', /项目负责人|项目管理|项目统筹|project lead/i],
 ];
+/**
+ * 岗位人设：从 label/duty/output 生成，只约束"怎么干"。
+ * 不再手写一份 — 岗位职责改了，人设自动跟着改。
+ */
+export const personaOf = (role) => {
+  const job = TEAM[role];
+  if (!job) return '';
+  return `你是这个团队的${job.label}。职责：${job.duty}交付：${job.output}只做这个岗位范围内的事；越界的工作交给对应岗位，不要顺手改。`;
+};
+
 export const inferTeam = text => hints.find(([,pattern]) => pattern.test(String(text ?? '').replaceAll('_',' ')))?.[0];

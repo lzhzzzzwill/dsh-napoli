@@ -303,3 +303,28 @@ test('相机挂载：滚轮锚定缩放、拖动平移、复位回正面（无�
   assert.deepEqual(camera.state(), { zoom: 2, panX: -200, panY: -100 });
   camera.destroy();
 });
+
+test('茶水间列出全部待命成员，工作和等待答复的人留在岗位', async () => {
+  const spec = await loadClient();
+  const React = miniReact();
+  let Panel;
+  spec.factory(() => React).apply({ slots: {
+    inject: (_key, fn) => fn(),
+    register: (slot, component) => { if (slot.name === 'main') Panel = component; },
+  } });
+  const snap = await realSnapshot();
+  const designer = { id: 'art', name: '设计', station: 'S2', role: 'design', status: 'running' };
+  snap.live.agents = [designer, { id: 'qa', name: '测试', station: 'S5', status: 'blocked' }];
+  snap.live.aisle = ['甲','乙','丙','丁'].map(id => ({ id, name: id, status: 'idle' }));
+  const tree = React.createElement(Panel, { initialSnap: snap });
+  const pantry = () => findAll(tree, 'npl-pantry')[0];
+  assert.match(renderToText(pantry()), /4 人待命/);
+  for (const a of snap.live.aisle) assert.ok(renderToText(pantry()).includes(a.name));
+  assert.equal(findAll(pantry(), 'npl-btn').length, 4);
+  assert.deepEqual(findAll(tree, 'npl-sprite').map(s => s.props['data-pose']), ['desk','asking','coffee','coffee','coffee']);
+  designer.status = 'idle';
+  assert.match(renderToText(pantry()), /5 人待命/);
+  designer.status = 'running';
+  designer.action = '打字';
+  assert.equal(findAll(tree, 'npl-sprite')[0].props['data-pose'], 'typing');
+});

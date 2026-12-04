@@ -90,7 +90,7 @@ export function liveSnapshot(world, workspace = world.live?.workspace ?? null) {
   const priority = entry => (working(entry) || entry.status === 'blocked') ? 1 : 0;
   const roleFor = entry => entry.role ?? live.dispatch?.[entry.id]?.role
     ?? world.tickets[ticketFor(world, entry.id) ?? '']?.role ?? inferTeam(entry.preset) ?? inferTeam(entry.name) ?? null;
-  const deskRoleFor = role => ({ tester: 'qa', planner: 'product', dev: 'backend', secretary: 'growth' })[role] ?? role;
+  const deskRoleFor = role => ({ tester: 'qa', planner: 'product' })[role] ?? role;
   const bossId = live.bossId && inScope.some((entry) => entry.id === live.bossId) ? live.bossId : null;
   const initiator = inScope.find(entry => entry.id === bossId);
   const initiatorRole = initiator && deskRoleFor(roleFor(initiator));
