@@ -10,7 +10,7 @@ export const TEAM = {
   backend:  { station: 'S4', label: '后端工程师', short: '后端', group: '技术研发', duty: '设计接口和数据结构，实现服务逻辑，验证可靠性。', output: '接口契约、服务实现、验证结果', name: '阿琼' },
   qa:       { station: 'S5', label: '测试工程师', short: '测试', group: '质量保障', duty: '设计测试用例，复现缺陷，执行回归并给出发布验收结论。', output: '测试用例、缺陷清单、验收报告', name: '朱莉娅' },
   growth:   { station: 'S6', label: '产品运营', short: '运营', group: '业务运营', duty: '制定运营计划，定义数据口径，分析转化与用户反馈。', output: '运营方案、指标看板、效果复盘', name: '阿德约拉' },
-  finance:  { station: 'S7', label: '财务专员', short: '财务', group: '财务核算', duty: '用 office_status 核对当前工作区的 DSH 模型用量与人民币估算，标明覆盖范围和未计价调用。', output: '模型费用汇总、用量对账说明', name: '美咲' },
+  finance:  { station: 'S7', label: '财务专员', short: '财务', group: '财务核算', duty: '用 office_status 核对当前工作区的 DSH 模型用量、角色会话上下文与人民币估算，标明覆盖范围和未计价调用。', output: '模型费用汇总、角色上下文统计、用量对账说明', name: '美咲' },
 };
 
 const hints = [

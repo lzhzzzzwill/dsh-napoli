@@ -129,6 +129,7 @@ const previewSessions = {
 const demoUsage = Object.entries(previewSessions).map(([id, spec], i) => {
   const events = [
     { type: 'request/context', data: { provider: 'deepseek-account', model: i % 3 ? 'deepseek-flash' : 'deepseek-v4-pro' } },
+    { type: 'assistant/message', time: Date.parse('2026-11-30T07:55:00Z'), data: { usage: { inputTokens: 1900 + i * 512, cacheReadTokens: 5000, outputTokens: 320 } } },
     { type: 'assistant/message', time: Date.parse('2026-11-30T08:00:00Z'), data: { usage: { inputTokens: 2700 * (i + 1), cacheReadTokens: 8800, outputTokens: 540 } } },
   ];
   return { header: { id, cwd: spec.cwd }, seq: events.length, inheritedEventCount: 0, eventAt: n => events[n] };
@@ -139,6 +140,7 @@ const fakeSessions = {
     const spec = previewSessions[id];
     if (!spec) return undefined;
     return {
+      ...demoUsage.find(row => row.header.id === id),
       header: {
         id,
         createdAt: 1,
@@ -160,6 +162,16 @@ const fakeCtx = {
   effect: (run) => run(),
   get: (name) => ({
     sessions: fakeSessions,
+    sessionProjections: { snapshot(session) {
+      const replies = [session.eventAt(1), session.eventAt(2)].map(e => e.data.usage);
+      const latest = replies[1], total = latest.inputTokens + latest.cacheReadTokens;
+      return { values: {
+        contextPressure: { pressureTokens: total, contextWindow: 65536, projectedTokens: total + latest.outputTokens },
+        contextBreakdown: { systemTokens: 1250, toolsTokens: 2200, messageTokens: total + latest.outputTokens - 3450 },
+        tokenUsage: { uncachedInputTokens: replies[0].inputTokens + latest.inputTokens, cacheReadTokens: 13800, cacheWriteTokens: 0, outputTokens: 860 },
+        sessionStats: { turns: 1, steps: 2 },
+      } };
+    } },
     sessionTitle: fakeTitles,
     agents: { currentInitiator: () => WITH_AGENTS ? { id: 'preview-root' } : null },
   })[name],
@@ -265,13 +277,61 @@ async function loadPanel() {
   return panelComponent;
 }
 
+// The preview serves HTML snapshots. Refresh the figures without remounting the camera.
+function animatePreview(walkFigure) {
+  const floor = document.querySelector('.npl-floor');
+  if (!floor?.querySelector('[data-rest]')) return;
+  const url = new URL(location.href);
+  url.searchParams.set('floor', '1');
+  const key = el => el.dataset.agentId ?? el.dataset.room ?? el.dataset.station;
+  const signature = root => Array.from(root.querySelectorAll('[data-rest]'), el =>
+    [el.dataset.agentId, el.dataset.route, el.querySelector('summary').title].join('|')).join(';');
+  async function refresh() {
+    try {
+      if (document.hidden) return;
+      const response = await fetch(url);
+      if (!response.ok) return;
+      const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const next = page.querySelector('.npl-floor');
+      if (!next || signature(next) === signature(floor)) return;
+      const existing = new Map(Array.from(floor.querySelectorAll(':scope > details'), el => [key(el), el]));
+      for (const el of next.querySelectorAll(':scope > details')) {
+        const old = existing.get(key(el));
+        existing.delete(key(el));
+        if (!old) { floor.append(el); continue; }
+        if (old.dataset.route === el.dataset.route && old.innerHTML === el.innerHTML) continue;
+        el.open = old.open;
+        const focused = old.contains(document.activeElement);
+        old.replaceWith(el);
+        if (focused) el.querySelector('summary').focus({ preventScroll: true });
+        if (el.dataset.rest && old.dataset.route && old.dataset.route !== el.dataset.route)
+          walkFigure(el, old.dataset.route, el.dataset.route);
+      }
+      for (const old of existing.values()) old.remove();
+      const map = floor.closest('.npl-map');
+      map.querySelector('.npl-aisle')?.remove();
+      const aisle = page.querySelector('.npl-aisle');
+      if (aisle) map.append(aisle);
+    } catch (error) {
+      console.warn('暂时无法刷新办公室预览', error);
+    } finally {
+      setTimeout(refresh, 3000);
+    }
+  }
+  setTimeout(refresh, 3000);
+}
+
+const previewVisits = new Map();
 async function renderPage(url) {
   const Panel = await loadPanel();
   const snap = await snapshot(url.search);
   const scope = url.searchParams.get('all') === '1' ? 'ALL' : url.searchParams.get('workspace');
   const React = miniReact();
   const css = [];
-  const markup = renderToHtml(React.createElement(Panel, { initialSnap: snap, initialScope: scope, preview: true }), css);
+  const roster = [...snap.live.agents, ...snap.live.aisle].map(a => a.id).sort().join('|');
+  if (!previewVisits.has(roster)) previewVisits.set(roster, { current: new Map() });
+  const markup = renderToHtml(React.createElement(Panel, { initialSnap: snap, initialScope: scope, preview: true, previewVisits: previewVisits.get(roster) }), css);
+  if (url.searchParams.get('floor') === '1') return markup;
   // 预览是静态 HTML，没有宿主 React 的副作用；把同一份相机挂载函数嵌进页面执行，
   // 缩放 / 平移 / 旋转在这里也能真用。?angle=30&zoom=1.4 可直接看某个视角。
   const angle = Number(url.searchParams.get('angle') ?? 0);
@@ -290,6 +350,7 @@ async function renderPage(url) {
 <body>
 <div id="root">${markup}</div>
 ${camera}
+<script>(${animatePreview.toString()})(${panelPlugin.walkFigure.toString()});</script>
 </body>
 </html>`;
 }

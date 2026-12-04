@@ -1,6 +1,7 @@
 """Original Naples office tiles. Rebuild with Python and Pillow; no external art."""
 from pathlib import Path
 from random import Random
+from math import sin, tau
 import json
 from PIL import Image, ImageDraw
 
@@ -8,7 +9,7 @@ ART = Path(__file__).resolve().parents[1] / 'src/art'
 layout = json.loads((ART/'napoli-layout.json').read_text())
 W,H = layout['size']
 ox,oy = layout['origin']
-im = Image.new('RGB',(W,H),'#c1e4df')
+im = Image.new('RGB',(W,H),'#c5e5f1')
 d = ImageDraw.Draw(im)
 rng = Random(36)
 ink = '#4c4741'
@@ -56,11 +57,36 @@ def sign(x,y,text,col):
             for k,on in enumerate(row):
                 if on=='1': d.point((x+i*4+k,y+j),fill=col)
 
-# Quiet sea-green graph paper behind the freestanding tile base.
-for y in range(3,H,8):
-    for x in range(3+(y%3)*2,W,8):d.point((x,y),fill='#aed8d3')
+# A seamless pixel sea. Long swells carry shorter, broken bands of reflected light.
+def draw_water():
+    water_rng = Random(57)
+    for row in range(16):
+        level = round(row * H / 16) + water_rng.randint(-2, 2)
+        phase = water_rng.uniform(0, tau)
+        def crest(x):
+            angle = tau * x / W
+            return level + round(3 * sin(3 * angle + phase) + 2 * sin(5 * angle - phase))
+
+        for x in range(W):
+            thickness = round(2 + 2 * sin(tau * 4 * x / W + phase))
+            for offset in range(thickness):
+                d.point((x, (crest(x) + offset) % H), fill='#b8ddec')
+
+        x = water_rng.randrange(32)
+        while x < W:
+            span = water_rng.randint(16, 41)
+            for dx in range(span):
+                px = (x + dx) % W
+                py = crest(px) - 1
+                d.point((px, py % H), fill='#daeff6')
+                if span // 3 < dx < span * 2 // 3:
+                    d.point((px, (py - 1) % H), fill='#e2f3f8')
+            x += span + water_rng.randint(21, 76)
+    im.save(ART/'napoli-water.png', optimize=True)
+
+draw_water()
 length, depth = layout['extent']
-top(4,4,length,depth,-9,'#9cbeb2')
+top(4,4,length,depth,-9,'#9cbfcb')
 box(-1,-1,length+2,depth+2,-7,8,('#fce2b3','#ae8568','#8b715f'))
 top(0,0,length,depth,1,'#ebdbbb')
 

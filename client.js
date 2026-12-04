@@ -110,12 +110,12 @@ window.__ModuleLoader__.load({
       .npl-portrait{display:block;flex:none;width:56px;height:56px;background:#d8e6da url('/api/dsh-napoli/art/characters.png') no-repeat;image-rendering:pixelated;border-radius:4px}
       .npl-standing .npl-speech{display:none}
       .npl-standing .npl-inspector{bottom:100%;left:0;transform:none;min-width:120px}
-      .npl-side{width:clamp(180px,19%,275px);box-sizing:border-box}
+      .npl-side{width:clamp(225px,22%,320px);box-sizing:border-box}
       .npl-ev span{overflow-wrap:anywhere}
       @container (max-width:1050px){.npl-cam-hint{display:none}}
       @container (max-width:880px){.npl-body{overflow:auto;display:block}.npl-main,.npl-side{overflow:visible}.npl-side{display:block;width:auto;margin:0 20px;border-left:none;border-top:1px solid var(--dsw-alias-border-l1);padding:14px 0}.npl-prog{width:auto}.npl-ticket{flex-wrap:wrap}.npl-cam-hint{display:none}}
       @media(prefers-reduced-motion:reduce){.npl-figure{transition:none}.npl-figure .npl-sprite{animation:none}.npl-map-viewport{transition:none}}
-      .npl-map{background:#c1e4df;border:2px solid #63868a;border-radius:7px;overflow:hidden}
+      .npl-map{background:#c5e5f1;border:2px solid #63868a;border-radius:7px;overflow:hidden}
       .npl-map-tools{display:flex;align-items:center;gap:9px 12px;flex-wrap:wrap;padding:9px 12px;color:#f4efd8;background:#3b6d79;border-bottom:2px solid #a0c7b9;font-size:11px}
       .npl-map-tools strong{margin-right:2px;color:#fff3c5;font-size:13px;letter-spacing:.05em}
       .npl-map-tools label{display:inline-flex;align-items:center;gap:4px;white-space:nowrap;cursor:pointer}
@@ -126,10 +126,10 @@ window.__ModuleLoader__.load({
       .npl-cam-btn:focus-visible{outline:2px solid #ffe3a1;outline-offset:1px}
       .npl-cam-read{min-width:38px;text-align:center;color:#ffe3a1;font-variant-numeric:tabular-nums}
       .npl-cam-hint{color:#c9e0d6;font-size:10px;white-space:nowrap}
-      .npl-map-viewport{position:relative;overflow:hidden;max-width:100%;background:#c1e4df;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;transition:--npl-scale .18s ease-out,--npl-pan-x .18s ease-out,--npl-pan-y .18s ease-out}
+      .npl-map-viewport{position:relative;overflow:hidden;max-width:100%;background:#c5e5f1 url('/api/dsh-napoli/art/napoli-water.png') repeat;background-size:calc(100% * var(--npl-scale,1)) calc(100% * var(--npl-scale,1));background-position:calc(50% + var(--npl-pan-x,0px)) calc(50% + var(--npl-pan-y,0px));touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;transition:--npl-scale .18s ease-out,--npl-pan-x .18s ease-out,--npl-pan-y .18s ease-out}
       .npl-map-viewport:focus-visible{outline:3px solid #2864b4;outline-offset:-3px}
       .npl-map-viewport.npl-dragging{cursor:grabbing;transition:none}
-      .npl-floor{position:absolute;left:50%;top:50%;width:100%;height:100%;container-type:inline-size;isolation:isolate;image-rendering:pixelated;background:#c1e4df url('/api/dsh-napoli/art/napoli-office.png') center/100% 100% no-repeat;color:#e8dfc9;transform-origin:50% 50%;transform:translate(-50%,-50%) translate(var(--npl-pan-x,0px),var(--npl-pan-y,0px)) scale(var(--npl-scale,1));will-change:transform;backface-visibility:hidden}
+      .npl-floor{position:absolute;left:50%;top:50%;width:100%;height:100%;container-type:inline-size;isolation:isolate;image-rendering:pixelated;background:#c5e5f1 url('/api/dsh-napoli/art/napoli-office.png') center/100% 100% no-repeat;color:#e8dfc9;transform-origin:50% 50%;transform:translate(-50%,-50%) translate(var(--npl-pan-x,0px),var(--npl-pan-y,0px)) scale(var(--npl-scale,1));will-change:transform;backface-visibility:hidden}
       .npl-map:has(input[name=hide-pins]:checked) .npl-pin{visibility:hidden}
       .npl-zone{position:absolute;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;border-radius:2px;padding:2px 5px;border-left:3px solid var(--zone-color);background:#fff5dfed;color:#3e5354;font-size:clamp(9px,1.12cqw,13px);font-weight:650;letter-spacing:.04em}
       .npl-map:has(input[name=hide-pins]:checked) .npl-zone{visibility:hidden}
@@ -146,6 +146,7 @@ window.__ModuleLoader__.load({
       .npl-pin summary:focus-visible{outline:2px solid #bce9dc}
       .npl-pin .npl-inspector{bottom:115%;left:50%;min-width:125px}
       .npl-figure{z-index:4}
+      .npl-figure[data-walking] summary .npl-sprite{background-position-y:var(--walk-row)!important;animation-duration:.4s}
       .npl-floor .npl-figure summary{position:absolute;bottom:0;left:-2.05cqw;width:4.1cqw;height:5.7cqw}
       .npl-floor .npl-figure .npl-sprite{left:50%;top:100%;width:6.6667cqw;transform:translate(-50%,-95%);filter:drop-shadow(1px 1px 0 #65513a66)}
       .npl-floor .npl-figure[data-facing=left] .npl-sprite{transform:translate(-50%,-95%) scaleX(-1)}
@@ -184,6 +185,39 @@ window.__ModuleLoader__.load({
       .npl-directory summary{padding:7px 12px;cursor:pointer;color:#3a6267;font-weight:600}
       .npl-directory>div{display:grid;grid-template-columns:minmax(105px,.55fr) 1.8fr;gap:2px 12px;margin:0 12px;padding:7px 0;border-top:1px solid #e2dcca;font-size:12px}
       .npl-directory small{grid-column:2;color:#63736c}
+      .npl-finance{font-size:12px}
+      .npl-tray{margin-top:18px}
+      .npl-tray h4,.npl-tray>p{margin:8px 0;font-size:12px;color:#50665d}
+      .npl-tray .npl-ticket{display:block;margin:0;padding:0;border:0;border-top:1px solid #ded5be;border-radius:0;background:#fffaf0}
+      .npl-ticket>summary{display:flex;align-items:baseline;gap:10px;padding:9px 10px;cursor:pointer;list-style:none}
+      .npl-ticket>summary::before{content:'›';color:#4f7167}
+      .npl-ticket[open]>summary::before{content:'⌄'}
+      .npl-ticket>summary small{font-variant-numeric:tabular-nums;color:#626e68}
+      .npl-ticket>summary b{font-size:13px;font-weight:550;flex:1;min-width:0;overflow-wrap:anywhere}
+      .npl-chip[data-state=working]{background:#d7ecdf;color:#22573d}
+      .npl-ticket-body,.npl-ledger-lines{display:grid;gap:6px;overflow-wrap:anywhere}
+      .npl-ticket-body{padding:2px 14px 12px 28px;color:#445852;font-size:12px}
+      .npl-ticket-body p{margin:0;white-space:pre-wrap}
+      .npl-ticket-body select{max-width:100%;justify-self:start}
+      .npl-archive,.npl-context-ledger{margin-top:10px;border-top:1px solid #c9d3c7;padding-top:8px}
+      .npl-archive>summary,.npl-ledger-details>summary,.npl-ledger-session>summary{cursor:pointer;padding:5px 0}
+      .npl-archive>summary{font-weight:600}
+      .npl-context-ledger p{margin:6px 0;color:#325f51}
+      .npl-ledger-session{border-top:1px solid #ddd6c2}
+      .npl-ledger-session summary b{float:right;color:#335c4f}
+      .npl-ledger-lines{padding:5px 0 10px}
+      .npl-composition{display:flex;height:7px;overflow:hidden;border-radius:2px;background:#ded4c1}
+      .npl-composition i:nth-child(1){background:#476f67}
+      .npl-composition i:nth-child(2){background:#c2814f}
+      .npl-composition i:nth-child(3){background:#8197b2}
+      @container (max-width:620px){.npl-dispatch{flex-wrap:wrap}.npl-dispatch input{flex:1 1 58%}.npl-dispatch select{max-width:36%}}
+      .npl-figures{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;margin:0}
+      .npl-figures dt{color:#596c61}
+      .npl-figures dd{margin:0;font-variant-numeric:tabular-nums}
+      .npl-trend{display:flex;gap:3px;align-items:end;height:26px;margin:4px 0;border-bottom:1px solid #b7c4b7}
+      .npl-trend i{flex:1;min-width:0;max-width:24px;background:#648b80}
+      .npl-session-id{display:block;overflow-wrap:anywhere}
+      .npl-ledger-lines progress{width:100%;accent-color:#507761}
       .npl-inspector .npl-btn{justify-self:start}
     `;
 
@@ -453,6 +487,7 @@ window.__ModuleLoader__.load({
       return h('span', {
         className: portrait ? 'npl-portrait' : 'npl-sprite', 'data-pose': pose, 'data-look': look, 'aria-hidden': true,
         style: { backgroundSize: '400% ' + rows * 100 + '%', backgroundPositionY: (100 * row / (rows - 1)) + '%',
+          '--walk-row': (100 * (look * POSES.length + POSES.indexOf('walk')) / (rows - 1)) + '%',
           '--frame-dur': pose === 'coffee' ? '3s' : pose === 'idle' ? '2.2s' : pose === 'walk' ? '.32s' : '.72s' },
       });
     }
@@ -474,31 +509,41 @@ window.__ModuleLoader__.load({
           : h('small', null, '暂无岗位记录'));
     }
 
-    function AgentFigure({ agent, spot, tickets, memory, inAisle, upperRow, resting }) {
-      const pose = resting ? 'coffee' : spritePose(agent);
-      const label = resting ? '茶水间待命' : activity(agent);
+    function AgentFigure({ agent, spot, tickets, memory, inAisle, upperRow, rest, route }) {
+      const pose = rest?.pose ?? spritePose(agent);
+      const label = rest?.label ?? activity(agent);
+      const location = rest?.area ?? (inAisle ? 'aisle' : 'desk');
+      const place = { pantry: '茶水间', meeting: '项目会议室' }[location] ?? agent.station ?? '过道';
+      const figure = useRef(null);
+      const lastRoute = useRef(null);
+      useEffect(() => {
+        const old = lastRoute.current;
+        lastRoute.current = route;
+        if (rest && old && route && old !== route) return walkFigure(figure.current, old, route);
+      }, [route, !!rest]);
       const bubble = agent.bubble && Date.now() - agent.bubble.at < 120000 ? agent.bubble.text : '';
-      return h('details', { className: 'npl-figure' + (inAisle ? ' npl-standing' : ''), style: spot && { ...spot, '--anchor-x': parseFloat(spot.left) + 'cqw' },
+      return h('details', { ref: figure, className: 'npl-figure' + (inAisle ? ' npl-standing' : ''), style: spot && { ...spot, '--anchor-x': parseFloat(spot.left) + 'cqw' },
+        'data-agent-id': agent.id, 'data-route': route, 'data-rest': rest?.area,
         'data-facing': 'right',
         'data-busy': agent.status === 'running' ? 'true' : undefined,
-        'data-location': resting ? 'pantry' : inAisle ? 'aisle' : 'desk',
+        'data-location': location,
         'data-upper': upperRow ? 'true' : undefined },
         h('summary', { title: agent.name + ' · ' + label, 'aria-label': agent.name + '，' + label + '，查看详情' },
           h(Sprite, { agent, pose }),
           bubble ? h('span', { className: 'npl-speech' }, bubble) : null,
           h('span', { className: 'npl-nameplate' },
-            h('b', null, resting ? '茶水间' : agent.station || '过道'), h('span', null, agent.name)),
+            h('b', null, place), h('span', null, agent.name)),
           h('span', { className: 'npl-action' }, label)),
         h('div', { className: 'npl-inspector' },
           h('div', { className: 'npl-identity' }, h(Sprite, { agent, pose: 'idle', portrait: true }), h('strong', null, agent.name)),
-          h('span', null, [resting ? '茶水间' : agent.station || '过道', agent.roleLabel, agent.parent ? '子智能体' : '主智能体', agent.preset].filter(Boolean).join(' · ')),
+          h('span', null, [place, agent.roleLabel, agent.parent ? '子智能体' : '主智能体', agent.preset].filter(Boolean).join(' · ')),
           h(SessionWork, { agent, tickets, label }),
           agent.parent ? h('span', null, '上级 · ' + agent.parent) : null,
           memory ? h(RoleHistory, { memory }) : null,
           agent.cwd ? h('small', null, agent.cwd) : null,
-          agent.context
+          Number.isFinite(agent.context?.ratio)
             ? h('span', { className: 'npl-context', title: `${agent.context.pressureTokens} / ${agent.context.contextWindow} tokens` },
-                h('i', null, h('b', { style: { width: Math.round(agent.context.ratio * 100) + '%' } })),
+                h('i', null, h('b', { style: { width: Math.min(100, Math.round(agent.context.ratio * 100)) + '%' } })),
                 `上下文 ${Math.round(agent.context.ratio * 100)}%`)
             : null));
     }
@@ -509,31 +554,160 @@ window.__ModuleLoader__.load({
         (layout.origin[1] + x + y - z) * 100 / layout.size[1]];
     }
     const position = ([x, y]) => ({ left: x + '%', top: y + '%' });
+    const breaks = {
+      meeting: [['thinking', '会议室待命 · 看白板'], ['reading', '会议室待命 · 翻笔记']],
+      desk: [['thinking', '工位摸鱼 · 发会儿呆'], ['reading', '工位摸鱼 · 翻闲书'], ['coffee', '工位摸鱼 · 喝咖啡']],
+      pantry: [['coffee', '茶水间待命 · 喝咖啡'], ['idle', '茶水间待命 · 歇一会儿']],
+    };
+
+    function planBreaks(members, layout, working, previous, now = Date.now(), random = Math.random) {
+      const idle = members.filter(a => a.status === 'idle' && !a.action && !a.deviceActive && !working.has(a.id));
+      const plan = new Map();
+      const occupied = new Set();
+      const counts = { desk: 0, meeting: 0, pantry: 0 };
+      const pick = items => items[Math.floor(random() * items.length)];
+      const reserve = (id, visit) => {
+        plan.set(id, visit);
+        occupied.add(visit.foot.join(','));
+        counts[visit.area]++;
+      };
+      for (const a of idle) {
+        const old = previous.get(a.id);
+        if (old && old.until > now && old.station === a.station) reserve(a.id, old);
+      }
+      // Give members without a desk first choice of the limited shared seats.
+      const waiting = idle.filter(a => !plan.has(a.id)).sort((a,b) =>
+        Number(!!a.station) - Number(!!b.station) || Number(previous.has(a.id)) - Number(previous.has(b.id)));
+      for (const a of waiting) {
+        const options = {
+          meeting: layout.zones?.meeting?.places ?? [],
+          desk: layout.stations[a.station] ? [layout.stations[a.station].foot] : [],
+          pantry: layout.zones?.pantry?.places ?? [],
+        };
+        for (const area of Object.keys(options)) options[area] = options[area].filter(p => !occupied.has(p.join(',')));
+        const areas = Object.keys(options).filter(area => options[area].length);
+        if (!areas.length) continue;
+        const other = areas.filter(area => area !== previous.get(a.id)?.area);
+        const choices = other.length ? other : areas;
+        const min = Math.min(...choices.map(area => counts[area]));
+        const area = !previous.size && !counts.meeting && choices.includes('meeting')
+          ? 'meeting' : pick(choices.filter(area => counts[area] === min));
+        const [pose, label] = pick(breaks[area]);
+        reserve(a.id, { area, foot: pick(options[area]), station: a.station, pose, label, until: now + 18000 + random() * 26000 });
+      }
+      return plan;
+    }
+
+    function figureRoute(layout, seat) {
+      const path = [seat.foot, ...(seat.via ?? [])];
+      path.push([path[path.length - 1][0], layout.corridorY]);
+      return JSON.stringify(path.map(point => project(layout, point)));
+    }
+
+    function walkFigure(node, oldRoute, newRoute) {
+      if (!node?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+      const from = JSON.parse(oldRoute), to = JSON.parse(newRoute);
+      // Merge the two paths at their first shared waypoint.
+      while (from.length > 1 && to.length > 1 && String(from.at(-2)) === String(to.at(-2))) {
+        from.pop(); to.pop();
+      }
+      const frames = [];
+      let distance = 0;
+      for (const [x,y] of [...from, ...to.reverse()]) {
+        const last = frames.at(-1);
+        if (last) {
+          const step = Math.hypot(x - last.x, y - last.y);
+          if (!step) continue;
+          distance += step;
+        }
+        frames.push({ x, y, distance });
+      }
+      if (!distance) return;
+      node.dataset.walking = 'true';
+      const animation = node.animate(frames.map(p => ({ left: p.x + '%', top: p.y + '%', offset: p.distance / distance })),
+        { duration: Math.min(6500, distance * 85), easing: 'linear' });
+      animation.onfinish = () => { delete node.dataset.walking; };
+      return () => { animation.cancel(); delete node.dataset.walking; };
+    }
     const cny = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY', minimumFractionDigits: 2, maximumFractionDigits: 6 });
-    function expenseAmount(report) {
+    function expenseAmount(report, compact = false) {
       if (!report?.available) return '用量服务未接入';
       if (report.low === null) return report.archive === 'loading' ? '正在汇总' : '暂无可计价用量';
-      return report.low === report.high ? cny.format(report.low) : cny.format(report.low) + ' – ' + cny.format(report.high);
+      const amount = n => compact && n > 0 && n < 0.01 ? '<¥0.01' : compact ? '¥' + n.toFixed(2) : cny.format(n);
+      return report.low === report.high ? amount(report.low) : amount(report.low) + ' – ' + amount(report.high);
     }
 
-    function FinancePanel({ report, scope, preview }) {
+    const number = n => Number.isFinite(n) ? n.toLocaleString('zh-CN') : '暂无';
+    const sessionLabel = a => [a.name, a.realName, a.id].filter(Boolean).join(' · ');
+
+    function Figures({ rows }) {
+      return h('dl', { className: 'npl-figures' }, rows.flatMap(([label, n]) =>
+        [h('dt', { key: label }, label), h('dd', { key: label + '-value' }, number(n))]));
+    }
+
+    function ContextLedger({ agents }) {
+      const ordered = [...agents].sort((a, b) => (b.context?.ratio ?? -1) - (a.context?.ratio ?? -1));
+      const available = ordered.filter(a => Number.isFinite(a.context?.ratio));
+      const peak = available[0];
+      const names = new Map(agents.map(a => [a.id, sessionLabel(a)]));
+      return h('section', { className: 'npl-context-ledger' },
+        h('h4', null, '角色上下文'),
+        h('small', null, `在岗会话 ${agents.length} · 可测窗口 ${available.length}`),
+        peak ? h('p', null, '占用最高 · ' + peak.name + ' · ' + Math.round(peak.context.ratio * 100) + '%') : null,
+        agents.length ? h('details', { className: 'npl-ledger-details' }, h('summary', null, '按角色查看会话'), ordered.map(a => {
+          const c = a.context;
+          const parts = c?.breakdown;
+          const usage = c?.usage;
+          const history = c?.history;
+          const ratio = c?.ratio;
+          const sharedName = agents.some(other => other.id !== a.id && other.name === a.name);
+          return h('details', { key: a.id, className: 'npl-ledger-session' },
+            h('summary', null, h('span', null, [a.name, a.roleLabel].filter(Boolean).join(' · ')),
+              h('b', null, Number.isFinite(ratio) ? Math.round(ratio * 100) + '%' : '暂无读数'),
+              sharedName ? h('small', { className: 'npl-session-id' }, (a.realName || a.id) + ' · ' + a.id.slice(-6)) : null),
+            h('div', { className: 'npl-ledger-lines' },
+              h('small', null, '会话 · ' + (a.realName || a.name) + ' · ' + a.id),
+              a.parent ? h('small', null, '上级 · ' + (names.get(a.parent) || a.parent)) : null,
+              Number.isFinite(ratio) ? h('progress', { max: 1, value: Math.min(1, ratio), 'aria-label': '最近请求窗口占用' }) : null,
+              c ? h('span', null, '最近请求 / 窗口 · ' + number(c.pressureTokens) + ' / ' + number(c.contextWindow)) : null,
+              Number.isFinite(c?.projectedTokens) ? h('span', null, '下一次预计 · ' + number(c.projectedTokens) + ' Token') : null,
+              parts ? h('div', { className: 'npl-composition', 'aria-hidden': true }, [parts.systemTokens, parts.toolsTokens, parts.messageTokens].map((n,i) => h('i', { key:i, style:{flexGrow:n} }))) : null,
+              parts ? h('div', null, h('b', null, '组成估算 · Token'),
+                h(Figures, { rows: [['系统', parts.systemTokens], ['工具定义', parts.toolsTokens], ['消息', parts.messageTokens]] })) : null,
+              usage ? h('div', null, h('b', null, '会话累计 · Token'),
+                h(Figures, { rows: [['未缓存输入', usage.uncachedInputTokens], ['缓存读', usage.cacheReadTokens],
+                  ['缓存写', usage.cacheWriteTokens], ['输出', usage.outputTokens]] })) : null,
+              c?.stats ? h('span', null, number(c.stats.turns) + ' 轮 · ' + number(c.stats.steps) + ' 步') : null,
+              history ? h('span', null, '本会话压缩 ' + history.compactions + ' 次 · 剪枝 ' + history.prunes + ' 次') : null,
+              history?.samples?.length ? h('div', null, h('b', null, '近期请求输入 · Token'),
+                h('div', { className: 'npl-trend', 'aria-hidden': true }, history.samples.map((n,i) =>
+                  h('i', { key:i, title:number(n), style:{height:(100 * n / Math.max(1, ...history.samples)) + '%'} }))),
+                h('small', null, history.samples.map(number).join(' → '))) : null));
+        })) : null);
+    }
+
+    function FinancePanel({ report, scope, preview, agents, accountant }) {
       return h('section', { id: 'npl-finance', className: 'npl-finance', tabIndex: -1, 'aria-label': '财务账本' },
-        h('h4', null, '财务账本'), h('small', null, (preview ? '示例 · ' : '') + (scope ? baseName(scope) : '全部工作区') + ' · 模型费估算'),
-        h('strong', null, expenseAmount(report)),
-        h('span', null, report.sessions + ' 个会话 · 已计价 ' + report.priced + ' 次 · 未计价 ' + report.skipped + ' 次'),
-        report.unpricedRoutes?.length ? h('details', null, h('summary', null, '未计价调用明细'),
-          report.unpricedRoutes.map(r => h('div', { key: r.model }, r.model + ' · ' + r.count + ' 次'))) : null,
-        report.unread ? h('span', null, report.unread + ' 个会话未读取') : null,
-        report.archive !== 'ready' ? h('span', null, { loading: '历史会话汇总中', absent: '仅覆盖已加载会话', failed: '历史会话列表读取失败' }[report.archive]) : null,
-        h('small', null, '按 2026-11-30 人民币定价及调用时段估算；时段未知时显示区间。' + (report.customRates ? '自定义路由采用配置费率。' : '') + '单独收费的工具另计。'),
-        h('div', null, h('a', { href: 'https://platform.deepseek.com/usage', target: '_blank', rel: 'noopener noreferrer' }, '查看账户实扣账单'),
-          ' · ', h('a', { href: 'https://api-docs.deepseek.com/zh-cn/quick_start/pricing/', target: '_blank', rel: 'noopener noreferrer' }, '计价依据')));
+        h('h4', null, '财务账本' + (accountant ? ' · ' + accountant : '')),
+        h('small', null, (preview ? '示例 · ' : '') + (scope ? baseName(scope) : '全部工作区') + ' · 模型费估算'),
+        h('strong', { title: expenseAmount(report) }, expenseAmount(report, true)),
+        report.unread ? h('small', null, report.unread + ' 个会话未读取') : null,
+        h('span', null, report.sessions + ' 个会话 · 已计价 ' + report.priced + ' 次'),
+        h('details', { className: 'npl-ledger-details' }, h('summary', null, '计价明细 · 未计价 ' + report.skipped + ' 次'),
+          h('div', { className: 'npl-ledger-lines' },
+            (report.unpricedRoutes || []).map(r => h('span', { key: r.model }, r.model + ' · ' + r.count + ' 次')),
+            Number.isFinite(report.low) ? h('span', null, '估算金额 · ' + expenseAmount(report)) : null,
+            report.archive !== 'ready' ? h('span', null, { loading: '历史会话汇总中', absent: '仅覆盖已加载会话', failed: '历史会话列表读取失败' }[report.archive]) : null,
+            h('small', null, '官方调用按 2026-11-30 人民币价格及时段估算。' + (report.customRates ? '自定义路由采用配置费率。' : '') + '单独收费的工具另计。'),
+            h('a', { href: 'https://platform.deepseek.com/usage', target: '_blank', rel: 'noopener noreferrer' }, '查看账户实扣账单'),
+            h('a', { href: 'https://api-docs.deepseek.com/zh-cn/quick_start/pricing/', target: '_blank', rel: 'noopener noreferrer' }, '计价依据'))),
+        h(ContextLedger, { agents }));
     }
 
-    function Workstation({ station, art, agent, layout, job, onAssign, finance, members, workByOwner, restingIds, memory }) {
+    function Workstation({ station, art, agent, layout, job, onAssign, finance, members, workByOwner, visits, memory }) {
       const pin = project(layout, art.pin);
       const waiting = agent && ((agent.tool === 'ask_user' && agent.deviceActive !== false) || agent.status === 'blocked');
-      return h('details', { className: 'npl-cell npl-pin', 'data-upper': pin[1] < 50 ? 'true' : undefined, style: { ...position(pin), '--anchor-x': pin[0] + 'cqw' } },
+      return h('details', { className: 'npl-cell npl-pin', 'data-station': station.id, 'data-upper': pin[1] < 50 ? 'true' : undefined, style: { ...position(pin), '--anchor-x': pin[0] + 'cqw' } },
         h('summary', { title: job.label + ' · 查看工位' },
           h('i', { className: 'npl-pin-light', 'data-state': waiting ? 'waiting' : agent ? 'present' : 'empty' }),
           h('b', null, station.id), job.short + '岗'),
@@ -542,7 +716,7 @@ window.__ModuleLoader__.load({
           h('small', null, [layout.zones?.[art.zone]?.name, art.props].filter(Boolean).join(' · ')),
           agent && !members.includes(agent) ? h(SessionWork, { agent, tickets: workByOwner.get(agent.id), label: '借用工位 · ' + activity(agent) }) : null,
           members.length ? members.map(member => h(SessionWork, { key: member.id, agent: member, tickets: workByOwner.get(member.id),
-            label: restingIds.has(member.id) ? '茶水间待命' : activity(member) }))
+            label: visits.get(member.id)?.label ?? activity(member) }))
             : h('small', null, '当前无岗位会话' + (agent ? '' : ' · 空工位')),
           h(RoleHistory, { memory }),
           job.id === 'finance' && finance ? h('strong', null, '模型费估算 · ' + expenseAmount(finance)) : null,
@@ -550,24 +724,29 @@ window.__ModuleLoader__.load({
           onAssign ? h('button', { type: 'button', className: 'npl-btn npl-btn-mini', onClick: () => onAssign(job.id) }, '按此岗位派活') : null));
     }
 
-    function Floor({ stations, liveAgents, aisle, roleSeats = [], tickets, events, preview, layout, team, onAssign, onTalk, finance }) {
+    function Floor({ stations, liveAgents, aisle, roleSeats = [], tickets, events, preview, layout, team, onAssign, onTalk, finance, previewVisits }) {
       const deskJobs = new Map(Object.entries(team).map(([id, job]) => [job.station, { ...job, id }]));
       const members = [...liveAgents, ...aisle];
-      const pantry = layout.zones?.pantry;
-      const resting = pantry?.places ? members.filter(a => a.status === 'idle' && !a.deviceActive && !a.action).sort((a,b) => a.id.localeCompare(b.id)) : [];
-      const visibleResting = resting.slice(0, pantry?.places?.length ?? 0);
-      const restingIds = new Set(resting.map(a => a.id));
-      const atDesks = liveAgents.filter(a => !restingIds.has(a.id));
-      const inAisle = aisle.filter(a => !restingIds.has(a.id));
-      const occupants = new Map(atDesks.map(a => [a.station, a]));
-      const seats = new Map(atDesks.map(a => [a.id, layout.stations[a.station]]));
-      visibleResting.forEach((a,i) => seats.set(a.id, { foot: pantry.places[i] }));
       const workByOwner = new Map();
       for (const ticket of tickets) {
         if (!ticket.owner || ticket.status !== 'working') continue;
         if (!workByOwner.has(ticket.owner)) workByOwner.set(ticket.owner, []);
         workByOwner.get(ticket.owner).push(ticket);
       }
+      const localVisits = useRef(new Map());
+      const visitState = previewVisits ?? localVisits;
+      const visits = planBreaks(members, layout, workByOwner, visitState.current);
+      visitState.current = visits;
+      const atDesks = liveAgents.filter(a => !visits.has(a.id) || visits.get(a.id).area === 'desk');
+      const occupants = new Map(atDesks.map(a => [a.station, a]));
+      const seats = new Map(atDesks.filter(a => layout.stations[a.station]).map(a => [a.id, layout.stations[a.station]]));
+      for (const [id, visit] of visits) {
+        if (visit.area === 'desk') continue;
+        const zone = layout.zones[visit.area];
+        const index = zone.places.findIndex(p => String(p) === String(visit.foot));
+        seats.set(id, { foot: visit.foot, via: [...(zone.routes?.[index] ?? []), zone.exit] });
+      }
+      const inAisle = aisle.filter(a => !seats.has(a.id));
       const history = new Map();
       for (const seat of roleSeats) {
         const role = seat.deskRole ?? seat.role;
@@ -621,33 +800,37 @@ window.__ModuleLoader__.load({
           },
         },
           h('div', { className: 'npl-floor' },
-            pantry?.places ? h('details', { className: 'npl-pin npl-pantry', style: position(project(layout, pantry.marker)) },
-              h('summary', null, '茶水间 · ' + resting.length + ' 人待命'),
-              h('div', { className: 'npl-inspector' }, resting.length ? resting.map(a =>
+            Object.entries(layout.zones || {}).filter(([, zone]) => zone.places).map(([id, zone]) => {
+              const guests = members.filter(a => {
+                const visit = visits.get(a.id);
+                return visit && visit.area !== 'desk' ? visit.area === id : layout.stations[a.station]?.zone === id;
+              });
+              return h('details', { key: id, className: 'npl-pin npl-pantry', 'data-room': id, style: position(project(layout, zone.marker)) },
+              h('summary', null, (id === 'pantry' ? '茶水间' : zone.name) + ' · ' + guests.length + (id === 'pantry' ? ' 人待命' : ' 人')),
+              h('div', { className: 'npl-inspector' }, guests.length ? guests.map(a =>
                 h('div', { key: a.id }, h('span', null, [a.roleLabel, a.name, a.realName].filter((value, index, parts) => value && parts.indexOf(value) === index).join(' · ')),
                   onTalk ? h('button', { className: 'npl-btn npl-btn-mini', type: 'button', onClick: () => onTalk(a.id) }, '递话') : null))
-                : '当前无人待命')) : null,
-            Object.entries(layout.zones || {}).filter(([id]) => id !== 'pantry' || !pantry?.places).map(([id, zone]) => h('span', {
+                : '当前无人'));
+            }),
+            Object.entries(layout.zones || {}).filter(([,zone]) => !zone.places).map(([id, zone]) => h('span', {
               key: id, className: 'npl-zone', style: { ...position(project(layout, zone.marker)), '--zone-color': zone.color },
             }, zone.name)),
             stations.filter(s => layout.stations[s.id] && deskJobs.has(s.id)).map(station => {
               const job = deskJobs.get(station.id);
               return h(Workstation, { key: station.id, station, layout, finance, job, onAssign, art: layout.stations[station.id],
                 agent: occupants.get(station.id), members: members.filter(a => roleOfMember(a) === job.id),
-                workByOwner, restingIds, memory: history.get(job.id) });
+                workByOwner, visits, memory: history.get(job.id) });
             }),
             atDesks.map(agent => {
               const art = layout.stations[agent.station];
               if (!art?.lamp || !agent.deviceActive || agent.tool === 'ask_user' || agent.status === 'blocked') return null;
               return h('span', { key: agent.id, className: 'npl-equipment', style: { ...position(project(layout, art.lamp)), '--lamp-color': art.glow }, title: '工位活动 · ' + (agent.tool || agent.name) });
             }),
-            atDesks.map(agent => {
-              const art = layout.stations[agent.station];
-              return art ? h(AgentFigure, { key: agent.id, agent, spot: position(project(layout, art.foot)),
+            members.map(agent => {
+              const art = seats.get(agent.id);
+              return art ? h(AgentFigure, { key: agent.id, agent, rest: visits.get(agent.id), route: figureRoute(layout, art), spot: position(project(layout, art.foot)),
                 upperRow: project(layout, art.foot)[1] < 50, ...figureProfile(agent) }) : null;
             }),
-            visibleResting.map((agent, i) =>
-              h(AgentFigure, { key: agent.id, agent, resting: true, spot: position(project(layout, pantry.places[i])), ...figureProfile(agent) })),
             exchange && (preview || showExchange) ? h('span', { key: exchange.id, className: 'npl-envelope' + (showExchange ? ' npl-transit' : ''),
               style: { '--from-x': start[0]+'%', '--from-y': start[1]+'%', '--to-x': end[0]+'%', '--to-y': end[1]+'%' },
               'aria-hidden': true }) : null)),
@@ -703,41 +886,44 @@ window.__ModuleLoader__.load({
     const elapsedOf = (ticket) => {
       if (!ticket.startedAt) return '';
       const ms = (ticket.endedAt ?? Date.now()) - ticket.startedAt;
+      if (ms >= 86400000) return Math.floor(ms / 86400000) + ' 天';
+      if (ms >= 3600000) return Math.floor(ms / 3600000) + ' 小时';
       if (ms < 60000) return `${Math.max(1, Math.round(ms / 1000))}s`;
       if (ms < 3600000) return `${Math.round(ms / 60000)}m`;
       return `${(ms / 3600000).toFixed(1)}h`;
     };
 
     /** 一张真实的工单：来自子智能体任务，不是页面捏的。 */
-    function TicketRow(props) {
-      const t = props.ticket;
-      const label = TICKET_LABEL[t.status] || t.status;
-      const tone =
-        t.status === 'done' ? 'state-success-primary' : t.status === 'aborted' ? 'state-error-primary' : t.status === 'idle' ? 'state-idle-primary' : 'brand-primary';
-      return h(
-        'div',
-        { className: 'npl-ticket' },
-        h('span', { className: 'npl-ticket-id' }, t.id),
-        h('span', { className: 'npl-ticket-title', title: t.spec || t.title }, t.title),
-        h(
-          'span',
-          { className: 'npl-chip' },
-          h('i', { className: 'npl-live-dot', style: { background: 'var(--dsw-alias-' + tone + ')' } }),
-          label,
-        ),
-        h('span', { className: 'npl-chip' }, t.roleLabel || '未分工'),
-        t.lastAction ? h('span', { className: 'npl-chip' }, t.lastAction) : null,
-        h('span', { className: 'npl-prog' }, h('b', null, elapsedOf(t))),
-        props.agents && props.onHandover && t.status !== 'done'
-          ? h('select', {
-              className: 'npl-input npl-select npl-select-mini',
-              value: '',
-              title: '把这张工单移交给谁',
-              onChange: (e) => props.onHandover(t.id, e.target.value),
-            }, h('option', { value: '' }, '移交…'),
-              props.agents.filter((a) => a.id !== t.owner).map((a) => h('option', { key: a.id, value: a.id }, a.name)))
-          : null,
-      );
+    function TicketRow({ ticket: t, agents, onHandover }) {
+      const owner = agents.find(a => a.id === t.owner);
+      const recipients = agents.filter(a => a.id !== t.owner);
+      return h('details', { className: 'npl-ticket' },
+        h('summary', null, h('small', null, t.id), h('b', null, t.title),
+          h('small', { title:owner ? sessionLabel(owner) : t.roleLabel }, owner?.name || t.roleLabel || '未分工'),
+          h('span', { className: 'npl-chip', 'data-state': t.status }, TICKET_LABEL[t.status] || t.status)),
+        h('div', { className: 'npl-ticket-body' },
+          h('p', null, t.spec || t.title),
+          h('div', null, '负责人 · ' + (owner ? sessionLabel(owner) : t.owner || '未记录')),
+          h('div', null, [t.roleLabel, elapsedOf(t), t.lastAction && '最近工具 · ' + t.lastAction].filter(Boolean).join(' / ')),
+          h('small', null, '工作区 · ' + (t.cwd || '来源未知')),
+          t.note || t.result ? h('small', null, t.note || t.result) : null,
+          onHandover && recipients.length > 0 && !closedTicket(t) ? h('select', {
+            className: 'npl-input', value: '', 'aria-label': '移交 ' + t.id,
+            onChange: e => onHandover(t.id, e.target.value),
+          }, h('option', { value: '' }, '移交…'),
+            recipients.map(a => h('option', { key: a.id, value: a.id }, sessionLabel(a)))) : null));
+    }
+
+    const closedTicket = t => t.status === 'done' || t.status === 'aborted';
+    function TicketTray({ tickets, agents, onHandover }) {
+      const pending = [], closed = [];
+      for (const t of [...tickets].reverse()) (closedTicket(t) ? closed : pending).push(t);
+      const row = t => h(TicketRow, { key: t.id, ticket: t, agents, onHandover });
+      return h('section', { className: 'npl-tray' },
+        h('h3', { className: 'npl-h3' }, '文件筐 · ' + tickets.length + ' 张工单'),
+        pending.length ? h('div', null, h('h4', null, '未结 · ' + pending.length), pending.map(row))
+          : h('p', null, '当前没有未结工单'),
+        closed.length ? h('details', { className: 'npl-archive' }, h('summary', null, '已结束 · ' + closed.length + ' 张'), closed.map(row)) : null);
     }
 
     function EventItem(props) {
@@ -838,7 +1024,7 @@ window.__ModuleLoader__.load({
           const res = await fetch(ACT_URL, {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ kind: 'dispatch', prompt, ...(draftRole ? { role: draftRole } : {}) }),
+            body: JSON.stringify({ kind: 'dispatch', workspace: snap.live?.scope, prompt, ...(draftRole ? { role: draftRole } : {}) }),
           });
           const data = await res.json();
           if (!res.ok || data.ok === false) throw new Error(data.error || `HTTP ${res.status}`);
@@ -856,16 +1042,20 @@ window.__ModuleLoader__.load({
         const res = await fetch(ACT_URL, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(body),
+          body: JSON.stringify({ ...body, workspace: snap.live?.scope }),
         });
         const data = await res.json();
         if (!res.ok || data.ok === false) throw new Error(data.error || `HTTP ${res.status}`);
-        if (data.state) setSnap(data.state);
+        // Polling owns the displayed scope, including while a write is in flight.
         return data;
       };
 
       const talk = async (action) => {
-        const target = talkTarget || (snap?.live?.agents ?? [])[0]?.id;
+        const target = talkTarget || members[0]?.id;
+        if (talkTarget && !members.some(a => a.id === talkTarget)) {
+          setNotice('该会话已离开，请重新选择收件人');
+          return;
+        }
         if (!target) {
           setNotice('还没有在岗的 agent 可以说话');
           return;
@@ -910,6 +1100,7 @@ window.__ModuleLoader__.load({
       const stations = snap.stations || [];
       const liveAgents = snap.live?.agents || [];
       const aisle = snap.live?.aisle || [];
+      const members = [...liveAgents, ...aisle];
       const tickets = snap.tickets || [];
       const events = (snap.events || []).slice().reverse();
       return h(
@@ -938,7 +1129,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'npl-meta' }, props?.preview ? '本地预览 · 示例快照' : '每 2 秒刷新'),
         ),
         snap.live?.available === false ? h('div', { className: 'npl-note' }, '此 profile 未接入智能体服务') : null,
-        h(ScopeBar, { live: snap.live, scope, onScope: setScope }),
+        h(ScopeBar, { live: snap.live, scope, onScope: next => { setTalkTarget(''); setScope(next); } }),
         error ? h('div', { className: 'npl-note npl-note-error' }, error) : null,
         h(
           'div',
@@ -947,7 +1138,7 @@ window.__ModuleLoader__.load({
             'section',
             { className: 'npl-main' },
             stations.length && snap.officeLayout && snap.team
-              ? h(Floor, { stations, liveAgents, aisle, roleSeats: snap.live?.seats, tickets, events, preview: props?.preview, layout: snap.officeLayout, team: snap.team, finance: snap.finance, onTalk: props?.preview ? null : chooseRecipient, onAssign: props?.preview ? null : chooseRole })
+              ? h(Floor, { stations, liveAgents, aisle, roleSeats: snap.live?.seats, tickets, events, preview: props?.preview, previewVisits: props?.previewVisits, layout: snap.officeLayout, team: snap.team, finance: snap.finance, onTalk: props?.preview ? null : chooseRecipient, onAssign: props?.preview ? null : chooseRole })
               : h('div', { className: 'npl-empty' }, (snap.employees || []).map(emp =>
                   h('div', { key: emp.id }, [emp.station, emp.name, emp.roleLabel, emp.duty].filter(Boolean).join(' · ')))),
             (snap.live?.seats || []).length
@@ -1004,12 +1195,13 @@ window.__ModuleLoader__.load({
                 'select',
                 {
                   className: 'npl-input npl-select',
-                  value: talkTarget,
+                  value: talkTarget || members[0]?.id || '',
                   title: '跟哪个在岗 agent 说话',
                   onChange: (e) => setTalkTarget(e.target.value),
                 },
-                (snap.live?.agents ?? []).concat(snap.live?.aisle ?? []).map((a) =>
-                  h('option', { key: a.id, value: a.id }, a.name + (a.station ? ` · ${a.station}` : '')),
+                talkTarget && !members.some(a => a.id === talkTarget) ? h('option', { value: talkTarget, disabled: true }, '该会话已离开') : null,
+                members.map((a) =>
+                  h('option', { key: a.id, value: a.id }, sessionLabel(a)),
                 ),
               ),
               h('input', {
@@ -1025,15 +1217,12 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'npl-btn', title: '叫停它正在跑的活', onClick: () => talk('interrupt') }, '叫停'),
             ),
             notice ? h('div', { className: 'npl-note' }, notice) : null,
-            h('h3', { className: 'npl-h3' }, `文件筐 · ${tickets.length} 张工单`),
-            tickets.length
-              ? tickets.map((t) => h(TicketRow, { key: t.id, ticket: t, agents: (snap.live?.agents ?? []).concat(snap.live?.aisle ?? []), onHandover: props?.preview ? null : handover }))
-              : h('div', { className: 'npl-empty' }, '文件筐是空的：还没有真实的活。让 agent 派一个子任务，它就会出现在这里。'),
+            h(TicketTray, { tickets, agents: members, onHandover: props?.preview ? null : handover }),
           ),
           h(
             'aside',
             { className: 'npl-side' },
-            snap.finance ? h(FinancePanel, { report: snap.finance, scope: snap.live?.scope, preview: props?.preview }) : null,
+            snap.finance ? h(FinancePanel, { agents: members, accountant: snap.team?.finance?.name, report: snap.finance, scope: snap.live?.scope, preview: props?.preview }) : null,
             h('h4', { className: 'npl-side-h' }, '办公室事件'),
             events.length
               ? events.map((e) => h(EventItem, { key: e.id, event: e }))
@@ -1046,6 +1235,8 @@ window.__ModuleLoader__.load({
     return {
       // 预览页复用同一份相机交互（见 bin/preview.js）。
       mountCamera,
+      planBreaks,
+      walkFigure,
       inject: ['slots'],
       apply(ctx) {
         ctx.slots.inject('sidebar.panellist', () =>

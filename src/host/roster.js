@@ -5,6 +5,7 @@
  * 这里只读世界状态、算出页面要的快照，不改世界。
  */
 
+import { readSessionContext } from './context.js';
 import { ticketFor } from './work.js';
 import { TEAM, inferTeam } from '../core/team.js';
 import { DISPATCH_ROLES } from '../core/roles.js';
@@ -13,9 +14,9 @@ import { DISPATCH_ROLES } from '../core/roles.js';
 export const STAFF_DESKS = ['S1', 'S2', 'S3', 'S5', 'S6'];
 
 /** 快照要读 tokenMeter / sessions（可选服务，没有就跳过）。 */
-let runtimeCtx = null;
-export function bindRosterContext(ctx) {
-  runtimeCtx = ctx;
+const contexts = new WeakMap();
+export function bindRosterContext(world, ctx) {
+  contexts.set(world, ctx);
 }
 
 export function liveOf(world) {
@@ -46,35 +47,54 @@ export function eventInScope(world, event, workspace = world.live?.workspace) {
 }
 
 /** 路径比较：同一个工作区或它的子目录，都算同一个工作区。 */
-function inWorkspace(cwd, workspace) {
+export function inWorkspace(cwd, workspace) {
   if (!cwd || !workspace) return false;
   const a = String(cwd).replace(/\/+$/, '');
   const b = String(workspace).replace(/\/+$/, '');
   return a === b || a.startsWith(b + '/');
 }
 
-/** 读子会话的第一条用户消息：那就是派给它的活。 */
-/** 读某会话的上下文占用（tokenMeter 可选：没有该服务或会话就返回 null）。 */
-function contextOf(entry) {
-  try {
-    const meter = runtimeCtx?.get?.('tokenMeter');
-    if (!meter || typeof meter.contextPressure !== 'function') return null;
-    const session = runtimeCtx?.get?.('sessions')?.get?.(entry.id);
-    if (!session) return null;
-    const { pressureTokens, contextWindow } = meter.contextPressure(session);
-    if (!Number.isFinite(contextWindow) || contextWindow <= 0) return null;
-    const pressure = Math.max(0, Number(pressureTokens) || 0);
-    return { pressureTokens: pressure, contextWindow, ratio: Math.min(1, pressure / contextWindow) };
-  } catch {
-    return null;
+// 工单保留原执行会话的工作区，换负责人不改变来源。
+export function ticketWorkspace(world, ticket) {
+  if (ticket.cwd) return ticket.cwd;
+  const id = ticket.childId;
+  if (!id) return null;
+  const livePath = world.live?.agents?.[id]?.cwd;
+  if (livePath) return livePath;
+  try { return contexts.get(world)?.get?.('sessions')?.get?.(id)?.header?.cwd || null; }
+  catch { return null; }
+}
+
+export async function restoreTicketWorkspaces(world, ctx, persist) {
+  const missing = Object.values(world.tickets).filter(t => t.childId && !t.cwd);
+  if (!missing.length) return;
+  const local = new Map(missing.map(t => [t.childId, ticketWorkspace(world, t)]));
+  if (missing.some(t => !local.get(t.childId))) {
+    try {
+      for (const { header } of await ctx.get?.('sessionPersistence')?.list?.({ signal: AbortSignal.timeout(30000) }) ?? []) {
+        if (header.cwd && local.has(header.id)) local.set(header.id, header.cwd);
+      }
+    } catch { /* Unavailable historical sources stay in the all-workspaces view. */ }
   }
+  let changed = false;
+  for (const t of missing) {
+    if (!t.cwd && local.get(t.childId) && world.tickets[t.id] === t) {
+      t.cwd = local.get(t.childId);
+      changed = true;
+    }
+  }
+  if (changed) persist();
+}
+
+export function scopedTickets(world, workspace) {
+  return Object.values(world.tickets).filter(t => !workspace || inWorkspace(ticketWorkspace(world, t), workspace));
 }
 
 /**
  * 快照：先按工作区过滤，再按活跃度排座。
  * 座位只有 5 张 + 1 张老板桌，坐不下的站过道 —— 过道里的也必须画出来，不能凭空消失。
  */
-export function liveSnapshot(world, workspace = world.live?.workspace ?? null) {
+export function liveSnapshot(world, workspace = world.live?.workspace ?? null, withContext = true) {
   const live = world.live;
   if (!live) {
     // 早退分支也要给全字段：页面直接读 .length 时不能因为少一个键抛错
@@ -140,7 +160,7 @@ export function liveSnapshot(world, workspace = world.live?.workspace ?? null) {
     parent: entry.parent ?? null,
     cwd: entry.cwd ?? null,
     bubble: entry.bubble ? { text: entry.bubble.text, at: entry.bubble.at } : null,
-    context: contextOf(entry),
+    context: withContext ? readSessionContext(contexts.get(world), entry.id) : null,
     };
   };
 

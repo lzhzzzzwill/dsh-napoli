@@ -10,6 +10,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { apply } from '../src/index.js';
+import { readSessionContext } from '../src/host/context.js';
 
 function makeCtx({ services = {} } = {}) {
   const tools = [];
@@ -934,4 +935,95 @@ test('执行中的测试岗跨工具与轮次固定在 S5，结束后进入待�
   assert.equal((await byId('kid')).status, 'blocked');
   fire('subagent/end', { id: 'kid' });
   assert.equal((await byId('kid')).status, 'idle');
+});
+
+test('移交失败保持原归属，并发期间只发一次，成功后可交回原执行人', async () => {
+  const { handoverTicket } = await import('../src/host/talk.js');
+  const ticket = { id: 'T1', title: '验收', spec: '检查登录', status: 'working', childId: 'a', cwd: '/p' };
+  let deliver, calls = 0, saves = 0;
+  const members = Object.fromEntries(['a','b','c'].map(id => [id, { id, name:id, cwd:'/p' }]));
+  const world = { tickets: { T1: ticket }, live: { workspace:'/p', agents:members, onChange: () => saves++ } };
+  const services = { agents: { get: id => members[id], list: () => Object.values(members) },
+    subagents: { sendMessage: async (...args) => { calls++; return deliver(...args); } } };
+  const ctx = { get: k => services[k] };
+  const move = target => handoverTicket(ctx, world, {ticketId:'T1',target,note:'附加说明'});
+  deliver = () => { throw Error('投递失败'); };
+  assert.equal((await move('b')).ok, false);
+  assert.equal(ticket.assignedTo, undefined);
+  assert.equal(ticket.handoverAt, undefined);
+  assert.equal(saves, 0);
+  let finish;
+  deliver = (_sender, _id, content) => {
+    assert.match(content[0].text, /检查登录[\s\S]*附加说明/);
+    return new Promise(resolve => { finish = resolve; });
+  };
+  const first = move('b');
+  assert.equal((await move('c')).error, 'handover-pending');
+  assert.equal(calls, 2);
+  finish();
+  assert.equal((await first).ok, true);
+  assert.equal((await move('b')).error, 'already-owns');
+  deliver = () => 'ok';
+  assert.equal((await move('a')).from, 'b');
+  assert.equal(ticket.assignedTo, 'a');
+  assert.equal(saves, 2);
+});
+
+test('切范围同步过滤当前与历史工单，按角色递话对同名会话返回选择', async () => {
+  const paths = { lead:'/w/a', q1:'/w/a', q2:'/w/a/sub', q3:'/w/ab', unknown:null };
+  const sessions = { get:id => ({ header:{ id, cwd:paths[id] } }) };
+  const members = Object.keys(paths).map(id=>({id}));
+  const agents = {list:()=>members, get:id=>members.find(a=>a.id===id), currentInitiator:()=>members[0]};
+  const sent = [];
+  const subagents = {sendMessage:async (_sender,id)=>sent.push(id)};
+  const {ctx,tools,routes,handlers} = makeCtx({services:{sessions,agents,subagents}});
+  await apply(ctx,{storeDir:null});
+  const fire = (type,...args) => handlers.get(type).forEach(fn=>fn(...args));
+  for(const id of ['q1','q2','q3','unknown']) fire('subagent/start',{id,name:'测试工程师'});
+  const state = routes.get('/api/dsh-napoli/state');
+  const view = async query => (await callRoute(state,{url:state.path+query})).json;
+  assert.deepEqual((await view('?workspace=/w/a')).tickets.map(t=>t.owner),['q1','q2']);
+  assert.equal((await view('?all=1')).tickets.length,4);
+  const say = tools.find(t=>t.name==='office_talk');
+  const choice = await say.execute({action:'say',target:'朱莉娅',text:'请复核'});
+  assert.match(choice.text,/q1.*T001.*q2.*T002/);
+  assert.doesNotMatch(choice.text,/q3|unknown/);
+  assert.deepEqual(sent,[]);
+  const act=routes.get('/api/dsh-napoli/act');
+  const response=await callRoute(act,{method:'POST',body:{kind:'say',target:'朱莉娅',workspace:'/w/ab',text:'请复核'}});
+  assert.deepEqual(sent,['q3']);
+  assert.deepEqual(response.json.state.tickets.map(t=>t.owner),['q3']);
+  fire('agent/disposed',{agent:{id:'q1'}});
+  assert.equal((await view('?workspace=/w/a')).tickets.length,2);
+  assert.match((await tools.find(t=>t.name==='office_status').execute({})).text,/真实工单 2/);
+});
+
+test('历史工单只按原执行会话的已知工作区恢复，缺少来源时留在全部',async()=>{
+  const {restoreTicketWorkspaces,scopedTickets}=await import('../src/host/roster.js');
+  const world={tickets:{T1:{id:'T1',childId:'old',assignedTo:'other'},T2:{id:'T2',childId:'lost',parentSessionId:'other'}}};
+  const headers=['old','other'].map((id,i)=>({header:{id,cwd:i?'/b':'/a'}}));
+  let saved=0;
+  await restoreTicketWorkspaces(world,{get:()=>({list:async()=>headers})},()=>saved++);
+  assert.equal(saved,1);
+  assert.deepEqual(scopedTickets(world,'/a').map(t=>t.id),['T1']);
+  assert.deepEqual(scopedTickets(world,'/b'),[]);
+  assert.equal(scopedTickets(world,null).length,2);
+});
+
+test('上下文保留官方读数，增量统计独有事件，容量未知不显示为零占用',()=>{
+  const events=[{type:'compaction/prune'},{type:'compaction/summary'}];
+  const session={get seq(){return events.length},inheritedEventCount:1,eventAt:i=>events[i]};
+  const values={contextPressure:{contextWindow:100},contextBreakdown:{systemTokens:2,toolsTokens:3,messageTokens:8}};
+  const services={sessions:{get:()=>session},sessionProjections:{snapshot:()=>({values})}};
+  const ctx={get:k=>services[k]};
+  const initial=readSessionContext(ctx,'q');
+  assert.equal(initial.ratio,null);
+  assert.deepEqual(initial.history,{compactions:1,prunes:0,samples:[]});
+  values.contextPressure.pressureTokens=20;
+  for(let i=0;i<12;i++)events.push({type:'assistant/message',data:{usage:{inputTokens:i,cacheReadTokens:3,cacheWriteTokens:1}}});
+  const c=readSessionContext(ctx,'q');
+  assert.equal(c.ratio,0.2);
+  assert.deepEqual(c.history.samples,[8,9,10,11,12,13,14,15]);
+  assert.deepEqual(readSessionContext(ctx,'q'),c);
+  assert.equal(readSessionContext({get:()=>({get(){throw Error('disposed')}})},'q'),null);
 });

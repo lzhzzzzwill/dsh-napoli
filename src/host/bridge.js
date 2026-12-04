@@ -44,7 +44,7 @@ function emit(world, event) {
  * @param {*} world  办公室世界
  */
 export function mountBridge(ctx, world, { onChange } = {}) {
-  bindRosterContext(ctx);
+  bindRosterContext(world, ctx);
   const changed = () => { try { onChange?.(); } catch { /* 落盘失败不该打断订阅 */ } };
   if (typeof ctx.on !== 'function') {
     liveOf(world).available = false;
@@ -157,11 +157,13 @@ export function mountBridge(ctx, world, { onChange } = {}) {
     // 用它在第一时间盖掉 agent/created 从正文截断来的临时名，极短任务也不露怯。
     const properName = info.name ?? info.label;
     childStaff.activationActive = true;
+    if (parent) childStaff.parent = parent;
     if (properName) childStaff.name = String(properName).slice(0, 16);
     const taskText = cleanPrompt(textOf(info.task ?? info.prompt, 160)) || '';
     const seeded = world.live?.dispatch?.[String(child)];
     const title = String(seeded?.title || shortTitle(taskText) || '子智能体任务');
     const ticket = openRealTicket(world, child, {
+      cwd: childStaff.cwd || seeded?.cwd,
       title: title.slice(0, 40),
       spec: taskText,
       role: seeded?.role ?? roleOfTicket(`${info.name ?? ''} ${title}`, taskText),
@@ -371,10 +373,10 @@ function roleOfTicket(name, text) {
 }
 
 /** 派活时就知道名字和标题：先登记，等 agent 真的创建时再用上。 */
-export function seedDispatch(world, childId, { name, title, role } = {}) {
+export function seedDispatch(world, childId, { name, title, role, cwd } = {}) {
   const live = liveOf(world);
   live.dispatch = live.dispatch ?? {};
-  live.dispatch[String(childId ?? '')] = { name, title, role };
+  live.dispatch[String(childId ?? '')] = { name, title, role, cwd };
 }
 
 /**

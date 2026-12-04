@@ -42,6 +42,7 @@ export function openRealTicket(world, childId, patch = {}) {
   Object.assign(ticket, {
     real: true,
     childId,
+    cwd: patch.cwd || live.agents?.[childId]?.cwd || null,
     role: patch.role ?? null,
     status: 'working',
     startedAt: patch.startedAt ?? Date.now(),

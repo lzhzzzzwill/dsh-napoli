@@ -64,17 +64,17 @@ function dispatchableCwd(dir) {
  *   3. 任何一个活着的 agent。
  * 父是谁只影响子任务的归属和回执去向，不影响它干活。
  */
-function pickParent(ctx, world) {
+function pickParent(ctx, world, workspace) {
   const agents = ctx.get?.('agents');
   if (!agents) return undefined;
   try {
     const bossId = world.live?.bossId;
-    if (bossId) {
+    if (bossId && (!workspace || world.live?.agents?.[bossId]?.cwd === workspace)) {
       const boss = agents.get?.(bossId);
       if (boss) return boss;
     }
     const live = agents.list?.() ?? [];
-    const workspace = world.live?.workspace;
+
     if (workspace) {
       const sessions = ctx.get?.('sessions');
       const sameCwd = live.find((agent) => {
@@ -96,7 +96,7 @@ function pickParent(ctx, world) {
  * 派活。
  * @returns {{ok: true, childId: string, provider: string} | {ok: false, error: string}}
  */
-export async function dispatchWork(ctx, world, { prompt, name, role, provider: preferred } = {}) {
+export async function dispatchWork(ctx, world, { prompt, name, role, provider: preferred, workspace = world.live?.workspace } = {}) {
   const text = String(prompt ?? '').trim();
   if (!text) return { ok: false, error: 'empty-prompt' };
 
@@ -119,11 +119,11 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
   const provider = resolveProvider(subagents, preferred);
   if (!provider) return { ok: false, error: 'no-subagent-provider' };
 
-  const parent = pickParent(ctx, world);
+  const parent = pickParent(ctx, world, workspace);
   if (!parent) return { ok: false, error: 'no-live-agent' };
 
   // 范围可能指向一个已经被删掉的目录：那种 cwd 传下去只会让激活在最后一步被拒
-  const cwd = dispatchableCwd(world.live?.workspace);
+  const cwd = dispatchableCwd(workspace);
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10 * 60 * 1000);
@@ -133,7 +133,8 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
   const seat = seatOf(world, roleKey);
   // DSH 里 startActivation 起的是"一次性"子代理，prompt 续接会被拒；
   // 所以只在它此刻还在岗（还没结束）时试一次，否则直接用岗位记忆 + 新开。
-  const seatLive = Boolean(seat?.childId && world.live?.agents?.[seat.childId]);
+  const seatAgent = world.live?.agents?.[seat?.childId];
+  const seatLive = seatAgent && (!workspace || seatAgent.cwd === workspace);
   if (seatLive && subagents.prompt) {
     try {
         await subagents.prompt(
@@ -141,7 +142,7 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
           controller.signal,
         );
         const title = shortTitle(text) || name || seat.name || '子智能体任务';
-        const ticket = openRealTicket(world, seat.childId, { title, spec: text, role: roleKey });
+        const ticket = openRealTicket(world, seat.childId, { title, spec: text, role: roleKey, cwd: seatAgent.cwd || cwd });
         emit(world, {
           type: 'handover',
           to: seat.childId,
@@ -184,12 +185,13 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
     const childId = String(activation.childId ?? '');
     // 派活的人知道这活叫什么：先登记，工位和工单都别用正文截断当名字
     // 标题写任务，不留人名：人名在名册和工位上
-    seedDispatch(world, childId, { name, title: shortTitle(text) || name, role: roleKey });
+    seedDispatch(world, childId, { name, title: shortTitle(text) || name, role: roleKey, cwd });
     // 竞态：事件可能已经先到，再盖一次名字和岗位
     labelDispatch(world, childId, name, roleKey);
     // 记住这个岗位的常驻会话，下次同岗位直接复用
     if (roleKey) bindSeat(world, roleKey, childId, name);
     const ticketId = world.tickets && Object.values(world.tickets).find((t) => t.childId === childId)?.id;
+    if (cwd && ticketId && !world.tickets[ticketId].cwd) world.tickets[ticketId].cwd = cwd;
     return { ok: true, childId, provider: provider.name, role: roleKey, ticketId, ...(reuseError ? { reuseError } : {}) };
   } catch (error) {
     return { ok: false, error: `dispatch-failed: ${error?.message ?? error}` };

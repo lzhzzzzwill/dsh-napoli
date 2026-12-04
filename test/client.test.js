@@ -305,7 +305,7 @@ test('相机挂载：滚轮锚定缩放、拖动平移、复位回正面（无�
   camera.destroy();
 });
 
-test('茶水间列出全部待命成员，工作和等待答复的人留在岗位', async () => {
+test('茶水间和会议室列出各自成员，执行任务和等待答复的人留在岗位', async () => {
   const spec = await loadClient();
   const React = miniReact();
   let Panel;
@@ -317,17 +317,37 @@ test('茶水间列出全部待命成员，工作和等待答复的人留在岗�
   const designer = { id: 'art', name: '设计', station: 'S2', role: 'design', status: 'running' };
   snap.live.agents = [designer, { id: 'qa', name: '测试', station: 'S5', status: 'blocked' }];
   snap.live.aisle = ['甲','乙','丙','丁'].map(id => ({ id, name: id, status: 'idle' }));
-  const tree = React.createElement(Panel, { initialSnap: snap });
-  const pantry = () => findAll(tree, 'npl-pantry')[0];
-  assert.match(renderToText(pantry()), /4 人待命/);
-  for (const a of snap.live.aisle) assert.ok(renderToText(pantry()).includes(a.name));
-  assert.equal(findAll(pantry(), 'npl-btn').length, 4);
-  assert.deepEqual(findAll(tree, 'npl-sprite').map(s => s.props['data-pose']), ['desk','asking','coffee','coffee','coffee']);
-  designer.status = 'idle';
-  assert.match(renderToText(pantry()), /5 人待命/);
-  designer.status = 'running';
+  const tree = React.createElement(Panel, { initialSnap: snap, previewVisits: { current: new Map() } });
+  const rooms = findAll(tree, 'npl-pantry');
+  const figures = findAll(tree, 'npl-figure');
+  for (const room of rooms) {
+    const guests = figures.filter(f => f.props['data-location'] === room.props['data-room']);
+    assert.equal(guests.length, 2);
+    assert.equal(findAll(room, 'npl-btn').length, guests.length);
+    for (const guest of guests) assert.ok(renderToText(room).includes(guest.props['data-agent-id']));
+  }
+  assert.deepEqual(figures.slice(0,2).map(f => findAll(f, 'npl-sprite')[0].props['data-pose']), ['desk','asking']);
   designer.action = '打字';
   assert.equal(findAll(tree, 'npl-sprite')[0].props['data-pose'], 'typing');
+});
+
+test('空闲人物分散落座、按自己的时间换区，真实工作立即打断休息', async () => {
+  const { planBreaks } = (await loadClient()).factory(() => miniReact());
+  const { officeLayout } = await realSnapshot();
+  const people = ['S1','S2','S3'].map(station => ({ id: station, station, status: 'idle' }));
+  const run = (people, prev, now, work = new Map()) => planBreaks(people, officeLayout, work, prev, now, () => .25);
+  const initial = run(people, new Map(), 0);
+  assert.deepEqual(new Set([...initial.values()].map(v => v.area)), new Set(['desk','meeting','pantry']));
+  assert.deepEqual(run(people, initial, 2000), initial);
+  const next = run(people, initial, 45000);
+  for (const [id, visit] of next) assert.notEqual(visit.area, initial.get(id).area);
+  const busy = [{ ...people[0], deviceActive: true }, { ...people[1], status: 'blocked' }, people[2]];
+  assert.equal(run(busy, next, 46000, new Map([['S3', true]])).size, 0);
+  const overflow = Array.from({ length: 9 }, (_, i) => ({ id: String(i), status: 'idle' }));
+  const shared = run(overflow, new Map(), 0);
+  assert.equal(shared.size, 6);
+  assert.equal(new Set([...shared.values()].map(v => String(v.foot))).size, 6);
+  assert.ok(run(overflow, shared, 45000).has('8'));
 });
 
 test('角色档案按会话列在做工单、按岗位合并最近三条记忆', async () => {
@@ -356,7 +376,7 @@ test('角色档案按会话列在做工单、按岗位合并最近三条记忆',
   let card = profile();
   assert.match(card, /朱莉娅 · 测试工程师/);
   assert.match(card, /当前会话 · 登录验收.*T016 · 验证登录/);
-  assert.match(card, /当前会话 · 支付验收.*茶水间待命/);
+  assert.match(card, /当前会话 · 支付验收.*(?:会议室|茶水间)待命/);
   assert.match(card, /弱网回归.*重试通过.*支付复核.*退款通过.*键盘操作.*未记录结论/);
   assert.doesNotMatch(card, /淘汰的记录|财务核算|T017|T018/);
   snap.live.agents = [];

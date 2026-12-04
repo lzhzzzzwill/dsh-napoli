@@ -10,6 +10,7 @@
  */
 
 import { createWorld, turnClock } from './core/world.js';
+import { contextText } from './host/context.js';
 import { createFinance, financeText } from './host/finance.js';
 import { TEAM } from './core/team.js';
 import { roleCard, DISPATCH_ROLES } from './core/roles.js';
@@ -18,7 +19,7 @@ import { sayTo, interruptAgent, handoverTicket } from './host/talk.js';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { mountBridge } from './host/bridge.js';
-import { liveSnapshot, seatBoss, setWorkspaceFocus, eventInScope } from './host/roster.js';
+import { liveSnapshot, seatBoss, setWorkspaceFocus, eventInScope, scopedTickets, ticketWorkspace, restoreTicketWorkspaces } from './host/roster.js';
 import { serializeWork, hydrateWork } from './host/work.js';
 
 export const name = 'dsh-napoli';
@@ -79,10 +80,13 @@ function snapshot(world, finance, workspace = world.live?.workspace ?? null) {
       attentionUsed: e.attentionUsed,
       attentionMax: e.attentionMax,
     })),
-    tickets: Object.values(world.tickets).map((t) => ({
+    tickets: scopedTickets(world, workspace).map((t) => ({
       id: t.id,
       title: t.title,
-      spec: (t.spec ?? '').slice(0, 160),
+      spec: t.spec ?? '',
+      cwd: ticketWorkspace(world, t),
+      note: t.note ?? '',
+      result: t.result ?? '',
       priority: t.priority,
       status: t.status,
       real: Boolean(t.real),
@@ -189,6 +193,8 @@ export async function apply(ctx, config = {}) {
     mountBridge(ctx, world, { onChange: persist });
   }
 
+  void restoreTicketWorkspaces(world, ctx, persist);
+
   // 老板是"你"，不在员工表里，但也要能上班、能递工单
   const BOSS_VIEW = { id: 'boss', name: '老板', roleLabel: '老板', mood: 100, stamina: 100, slack: 0, status: 'boss' };
   const pick = (id) => (id === 'boss' ? BOSS_VIEW : world.employees[id] ?? null);
@@ -200,7 +206,7 @@ export async function apply(ctx, config = {}) {
         tool({
           name: 'office_status',
           description:
-            '查看 dsh-napoli 办公室的在岗智能体、工位、当前动作、真实工单和 DSH 模型费估算。询问金额消耗、财务或用量时可调用。用户询问「办公室」或「事务所」时使用。',
+            '查看 dsh-napoli 办公室的在岗智能体、工位、当前动作、真实工单和 DSH 模型费估算。询问金额消耗、角色上下文、上级会话或模型用量时可调用。用户询问「办公室」或「事务所」时使用。',
           parameters: {},
           output: textOut(),
           execute() {
@@ -212,9 +218,10 @@ export async function apply(ctx, config = {}) {
               (a) =>
                 `  ${a.station ?? '过道'} ${a.name}` +
                 (a.role ? ` · ${DISPATCH_ROLES[a.role]?.label ?? a.role}` : '') +
-                (a.action ? ` · ${a.action}${a.tool ? `(${a.tool})` : ''}` : ' · 空闲'),
+                (a.action ? ` · ${a.action}${a.tool ? `(${a.tool})` : ''}` : ' · ' + (a.status === 'running' ? '在岗工作' : a.status)) +
+                ' · 会话 ' + (a.realName || a.name) + ' [' + a.id + ']' + (a.parent ? ' · 上级 ' + a.parent : '') + ' · ' + contextText(a),
             );
-            const tickets = Object.values(world.tickets);
+            const tickets = scopedTickets(world, live.scope);
             const nameOf = new Map([...live.agents, ...live.aisle].map((a) => [a.id, a.name]));
             const elapsed = (t) => {
               if (!t.startedAt) return '';
@@ -317,7 +324,11 @@ export async function apply(ctx, config = {}) {
           output: textOut(),
           execute(args) {
             refreshBoss();
-            const describeError = (error) => ({
+            const describeError = ({ error, candidates }) => ({
+              'ambiguous-target': '同名成员，请指定会话 ID：' + (candidates ?? []).map(c => [c.name, c.id, ...c.tickets].join(' · ')).join('；'),
+              'closed-ticket': '这张工单已经结束',
+              'handover-pending': '这张工单正在移交',
+
               'empty-text': '要说的话是空的',
               'no-such-agent': `没有这个工位：${args.target}`,
               'no-such-ticket': `没有这张工单：${args.ticket_id ?? '(未填)'}`,
@@ -329,17 +340,17 @@ export async function apply(ctx, config = {}) {
 
             if (args.action === 'interrupt') {
               const result = interruptAgent(ctx, world, { target: args.target });
-              return Promise.resolve({ text: result.ok ? `已叫停 ${args.target}` : `停不下来：${describeError(result.error)}` });
+              return Promise.resolve({ text: result.ok ? `已叫停 ${args.target}` : `停不下来：${describeError(result)}` });
             }
             if (args.action === 'handover') {
               return handoverTicket(ctx, world, { ticketId: args.ticket_id, target: args.target, note: args.note }).then((result) =>
                 result.ok
                   ? { text: `已把 ${result.ticketId} 移交给 ${args.target}（原负责人 ${String(result.from).slice(0, 8)}）` }
-                  : { text: `移交失败：${describeError(result.error)}` },
+                  : { text: `移交失败：${describeError(result)}` },
               );
             }
             return sayTo(ctx, world, { target: args.target, text: args.text }).then((result) =>
-              result.ok ? { text: `话已经递到 ${args.target} 的桌上` } : { text: `递不过去：${describeError(result.error)}` },
+              result.ok ? { text: `话已经递到 ${args.target} 的桌上` } : { text: `递不过去：${describeError(result)}` },
             );
           },
         }),
@@ -348,7 +359,7 @@ export async function apply(ctx, config = {}) {
   );
 
   // ── 侧边栏页面的数据通道 ─────────────────────────────────────────
-  for (const file of ['room.png', 'desks.png', 'characters.png', 'napoli-office.png', 'napoli-bay.png']) {
+  for (const file of ['room.png', 'desks.png', 'characters.png', 'napoli-office.png', 'napoli-water.png', 'napoli-bay.png']) {
     const image = await readFile(new URL('./art/' + file, import.meta.url));
     install(() => ctx.webServer.register({
       kind: 'exact',
@@ -432,9 +443,10 @@ export async function apply(ctx, config = {}) {
             return;
           }
 
+          const workspace = body?.workspace === null || typeof body?.workspace === 'string' ? body.workspace : world.live?.workspace;
           if (body?.kind === 'dispatch') {
             const result = await dispatchWork(ctx, world, {
-              prompt: body.prompt,
+              prompt: body.prompt, workspace,
               name: body.name,
               role: body.role,
               provider: config.subagentProvider,
@@ -444,29 +456,29 @@ export async function apply(ctx, config = {}) {
               return;
             }
             const ticketId = result.ticketId ?? null;
-            sendJson(response, 200, { ok: true, childId: result.childId, ticketId, state: snapshot(world, finance) });
+            sendJson(response, 200, { ok: true, childId: result.childId, ticketId, state: snapshot(world, finance, workspace) });
             return;
           }
 
           if (body?.kind === 'say') {
-            const result = await sayTo(ctx, world, { target: body.target, text: body.text });
-            sendJson(response, result.ok ? 200 : 400, { ...result, state: snapshot(world, finance) });
+            const result = await sayTo(ctx, world, { workspace, target: body.target, text: body.text });
+            sendJson(response, result.ok ? 200 : 400, { ...result, state: snapshot(world, finance, workspace) });
             return;
           }
 
           if (body?.kind === 'interrupt') {
-            const result = interruptAgent(ctx, world, { target: body.target });
-            sendJson(response, result.ok ? 200 : 400, { ...result, state: snapshot(world, finance) });
+            const result = interruptAgent(ctx, world, { workspace, target: body.target });
+            sendJson(response, result.ok ? 200 : 400, { ...result, state: snapshot(world, finance, workspace) });
             return;
           }
 
           if (body?.kind === 'handover') {
             const result = await handoverTicket(ctx, world, {
-              ticketId: body.ticketId,
+              workspace, ticketId: body.ticketId,
               target: body.target,
               note: body.note,
             });
-            sendJson(response, result.ok ? 200 : 400, { ...result, state: snapshot(world, finance) });
+            sendJson(response, result.ok ? 200 : 400, { ...result, state: snapshot(world, finance, workspace) });
             return;
           }
 
@@ -475,7 +487,7 @@ export async function apply(ctx, config = {}) {
             world.tickets = {};
             if (world.live) world.live.seats = {};
             persist();
-            sendJson(response, 200, { ok: true, state: snapshot(world, finance) });
+            sendJson(response, 200, { ok: true, state: snapshot(world, finance, workspace) });
             return;
           }
 
