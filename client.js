@@ -188,7 +188,7 @@ window.__ModuleLoader__.load({
     `;
 
     /** 产品名：界面上的名字。包名/槽位 id 仍叫 dsh-napoli（那是技术标识，不能混用）。 */
-    const PRODUCT = '那不勒斯事务所';
+    const PRODUCT = '事务所';
 
     const POSES = ['idle', 'typing', 'reading', 'thinking', 'asking', 'handoff', 'walk', 'desk', 'coffee'];
     const ACTION_POSE = {
@@ -962,7 +962,7 @@ window.__ModuleLoader__.load({
               : null,
             h('details', { className: 'npl-directory' }, h('summary', null, '岗位分工与交付物'),
               Object.values(snap.team || {}).map(job => h('div', { key: job.station },
-                h('b', null, job.station + ' · ' + job.label), h('span', null, job.duty), h('small', null, '交付 · ' + job.output)))),
+                h('b', null, [job.station, job.name, job.label].filter(Boolean).join(' · ')), h('span', null, job.duty), h('small', null, '交付 · ' + job.output)))),
             props?.preview ? h('div', { className: 'npl-note' }, '本地预览可以查看角色和切换工作区。派活请打开 DeepSeek Harness 侧边栏的「事务所」。') : h(
               'div',
               { className: 'npl-dispatch' },
