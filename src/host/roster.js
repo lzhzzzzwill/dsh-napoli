@@ -77,7 +77,8 @@ function contextOf(entry) {
 export function liveSnapshot(world, workspace = world.live?.workspace ?? null) {
   const live = world.live;
   if (!live) {
-    return { available: false, scoped: false, scope: null, agents: [], aisle: [], workspaces: [] };
+    // 早退分支也要给全字段：页面直接读 .length 时不能因为少一个键抛错
+    return { available: false, scoped: false, scope: null, seats: [], agents: [], aisle: [], workspaces: [] };
   }
 
   const all = Object.values(live.agents);

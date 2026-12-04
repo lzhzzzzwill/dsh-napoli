@@ -880,3 +880,11 @@ test('岗位记忆会记下上次的结论（lastAssistantMessage）', async () 
   assert.ok(seat, '岗位记忆里有这个座位');
   assert.match(seat.memory[0].summary, /登录页无阻塞问题/, '结论被记下来了');
 });
+
+test('没有世界时快照字段也要齐全（页面直接读 .length 不炸）', async () => {
+  const { liveSnapshot } = await import('../src/host/roster.js');
+  const snap = liveSnapshot({});
+  assert.deepEqual(Object.keys(snap).sort(), ['agents', 'aisle', 'available', 'scope', 'scoped', 'seats', 'workspaces']);
+  assert.equal(snap.seats.length, 0);
+  assert.equal(snap.available, false);
+});
