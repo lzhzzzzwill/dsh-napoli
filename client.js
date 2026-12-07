@@ -236,6 +236,11 @@ window.__ModuleLoader__.load({
       .npl-archive,.npl-context-ledger{margin-top:10px;border-top:1px solid #c9d3c7;padding-top:8px}
       .npl-archive>summary,.npl-ledger-details>summary,.npl-ledger-session>summary{cursor:pointer;padding:5px 0}
       .npl-archive>summary{font-weight:600}
+      .npl-agent-costs{gap:2px}
+      .npl-agent-cost{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;font-size:11px;padding:1px 0}
+      .npl-agent-cost-name{color:#384e50;font-weight:600;overflow-wrap:anywhere}
+      .npl-agent-cost b{font-variant-numeric:tabular-nums;white-space:nowrap}
+      .npl-agent-cost-meta{grid-column:1/-1;color:#6a6a55;font-size:10px}
       .npl-context-ledger p{margin:6px 0;color:#325f51}
       .npl-ledger-session{border-top:1px solid #ddd6c2}
       .npl-ledger-session summary b{float:right;color:#335c4f}
@@ -775,7 +780,7 @@ window.__ModuleLoader__.load({
         h('h4', null, '角色上下文'),
         h('small', null, `在岗会话 ${agents.length} · 可测窗口 ${available.length}`),
         peak ? h('p', null, '占用最高 · ' + peak.name + ' · ' + Math.round(peak.context.ratio * 100) + '%') : null,
-        agents.length ? h('details', { className: 'npl-ledger-details' }, h('summary', null, '按角色查看会话'), ordered.map(a => {
+        agents.length ? h('details', { className: 'npl-ledger-details', open: true }, h('summary', null, '按角色查看会话'), ordered.map(a => {
           const c = a.context;
           const parts = c?.breakdown;
           const usage = c?.usage;
@@ -822,7 +827,33 @@ window.__ModuleLoader__.load({
             h('small', null, '官方调用按 2026-11-30 人民币价格及时段估算。' + (report.customRates ? '自定义路由采用配置费率。' : '') + '单独收费的工具另计。'),
             h('a', { href: 'https://platform.deepseek.com/usage', target: '_blank', rel: 'noopener noreferrer' }, '查看账户实扣账单'),
             h('a', { href: 'https://api-docs.deepseek.com/zh-cn/quick_start/pricing/', target: '_blank', rel: 'noopener noreferrer' }, '计价依据'))),
+        h(AgentExpenses, { report, agents }),
         h(ContextLedger, { agents }));
+    }
+
+    /** 按 agent 分摊：这是谁花的钱、谁的上下文快满了。 */
+    function AgentExpenses({ report, agents }) {
+      const byId = new Map((report?.bySession || []).map(row => [row.id, row]));
+      const rows = agents
+        .map(agent => ({ agent, cost: byId.get(agent.id), ratio: agent.context?.ratio }))
+        .filter(row => row.cost || Number.isFinite(row.ratio))
+        .sort((a, b) => (b.cost?.low ?? 0) - (a.cost?.low ?? 0) || (b.ratio ?? 0) - (a.ratio ?? 0));
+      if (!rows.length) return null;
+      const money = n => '¥' + (Number(n) || 0).toFixed(n < 0.1 ? 4 : 2);
+      // 默认展开：总账之外要一眼看到“谁花的”
+      return h('details', { className: 'npl-ledger-details', open: true },
+        h('summary', null, '按 agent 花费 · ' + rows.length + ' 位'),
+        h('div', { className: 'npl-ledger-lines npl-agent-costs' },
+          rows.map(({ agent, cost, ratio }) => h('div', { key: agent.id, className: 'npl-agent-cost' },
+            h('span', { className: 'npl-agent-cost-name' }, agent.name),
+            h('b', null, cost ? money(cost.low) : '—'),
+            h('small', { className: 'npl-agent-cost-meta' }, [
+              agent.roleLabel,
+              cost ? `${cost.priced} 次计价` : '未计价',
+              Number.isFinite(ratio) ? `上下文 ${Math.round(ratio * 100)}%` : null,
+            ].filter(Boolean).join(' · '))),
+          )),
+        h('small', null, '按会话累计；未计价调用不计入金额（多为第三方路由未配置费率）。'));
     }
 
     // 技能库没有独立岗位：由「产品运营」兼任（所以人型用运营那位，派活用 role: growth）。

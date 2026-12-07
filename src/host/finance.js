@@ -97,8 +97,16 @@ export function createFinance(ctx, customRates = []) {
   function report(scope) {
     const totals = counters();
     const missing = new Map();
+    const bySession = [];
     let sessions = 0, failed = 0;
-    const add = row => {
+    const pick = (id, cwd, row) => ({
+      id, cwd: cwd ?? null,
+      low: Math.round(row.low * 1e6) / 1e6,
+      high: Math.round(row.high * 1e6) / 1e6,
+      priced: row.priced, skipped: row.skipped,
+    });
+    const add = (row, id, cwd) => {
+      if (id) bySession.push(pick(id, cwd, row));
       totals.low += row.low;
       totals.high += row.high;
       totals.priced += row.priced;
@@ -122,16 +130,18 @@ export function createFinance(ctx, customRates = []) {
         record(row, event, row.offset < session.inheritedEventCount, tariffs);
         row.offset++;
       }
-      add(row);
+      add(row, session.header.id, session.header.cwd);
     }
     if (persistence && !abort.signal.aborted && !scanning && Date.now() >= nextScan) void syncArchive(persistence, resident);
-    for (const [id, row] of archive) if (!resident.has(id) && matches(row.cwd, scope)) add(row);
+    for (const [id, row] of archive) if (!resident.has(id) && matches(row.cwd, scope)) add(row, id, row.cwd);
     return {
       available: Boolean(service?.list || persistence), archive: persistence ? (scanning ? 'loading' : listFailed ? 'failed' : 'ready') : 'absent',
       sessions, priced: totals.priced, skipped: totals.skipped, unread: failed + unread.filter(cwd => matches(cwd, scope)).length,
       unpricedRoutes: [...missing].map(([model, count]) => ({ model, count })),
       customRates: tariffs.size > 0,
       low: totals.priced ? totals.low : null, high: totals.priced ? totals.high : null,
+      // 每个会话（= 每个 agent）的花费，供页面按角色分摊；只保留花钱最多的 40 个
+      bySession: bySession.sort((a, b) => b.low - a.low).slice(0, 40),
     };
   }
   return { report, close: () => abort.abort() };
