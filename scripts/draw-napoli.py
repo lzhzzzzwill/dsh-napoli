@@ -3,7 +3,7 @@ from pathlib import Path
 from random import Random
 from math import sin, tau
 import json
-from PIL import Image, ImageDraw
+from PIL import Image, ImageChops, ImageDraw
 
 ART = Path(__file__).resolve().parents[1] / 'src/art'
 layout = json.loads((ART/'napoli-layout.json').read_text())
@@ -85,6 +85,9 @@ def draw_water():
     im.save(ART/'napoli-water.png', optimize=True)
 
 draw_water()
+# Keep the office foreground transparent outside the artwork. The viewport draws the
+# separate wave tile beneath it so that workspace colors do not affect the office.
+water = im.copy()
 length, depth = layout['extent']
 top(4,4,length,depth,-9,'#9cbfcb')
 box(-1,-1,length+2,depth+2,-7,8,('#fce2b3','#ae8568','#8b715f'))
@@ -409,7 +412,12 @@ for _,fn,args in sorted(objects,key=lambda item:item[0]):fn(*args)
 px,py=p(84,depth,-2)
 d.rounded_rectangle((px-15,py-4,px+15,py+4),radius=2,fill='#426f86',outline='#e6d4ac')
 sign(px-11,py-2,'NAPOLI','#ffedba')
-im.save(ART/'napoli-office.png',optimize=True)
+# Keep every foreground pixel exactly as painted, including the RGB-blended
+# glass, then remove only pixels untouched since the wave tile was drawn.
+red, green, blue = ImageChops.difference(im, water).split()
+foreground = im.convert('RGBA')
+foreground.putalpha(ImageChops.lighter(ImageChops.lighter(red, green), blue).point(lambda v: 255 if v else 0))
+foreground.save(ART/'napoli-office.png', optimize=True)
 
 # Separate wide city illustration: fine outlines and broad, flat colour fields.
 # The pixel room and the painted header are rendered at independent resolutions.

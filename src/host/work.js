@@ -7,6 +7,7 @@
  *   - 落盘：工单 + 座位一起存，重启后能接着看。
  */
 
+import { isAbsolute, normalize, parse, sep } from 'node:path';
 import { createTicket } from '../core/world.js';
 
 /**
@@ -52,41 +53,54 @@ export function openRealTicket(world, childId, patch = {}) {
   return ticket;
 }
 
-/**
- * 角色座位：一个岗位可以绑定一个常驻子会话，下次派同样的岗位就复用它。
- * 这是"虚拟角色"的落点：同一个「测试」反复上工，带着自己的上下文和记忆。
- */
-export function seatOf(world, role) {
-  if (!role) return undefined;
-  return world.live?.seats?.[role];
+/** Use a concrete host path, never a shared "unknown" scope. */
+export function workspaceKey(workspace) {
+  if (typeof workspace !== 'string' || !isAbsolute(workspace)) return null;
+  const normalized = normalize(workspace);
+  const root = parse(normalized).root;
+  return normalized.length > root.length && normalized.endsWith(sep) ? normalized.slice(0, -1) : normalized;
 }
 
-/**
- * 记一条岗位记忆。子代理不能被 prompt 续接（一次性），
- * 所以"同一个角色的记忆"由我们自己维护：下次派同岗位的活时，把最近几条带进 prompt。
- */
-export function rememberSeat(world, role, entry) {
-  const live = world.live;
-  if (!live || !role) return;
-  live.seats = live.seats ?? {};
-  const seat = live.seats[role] ?? { childId: null, name: null };
-  seat.memory = [entry, ...(seat.memory ?? [])].slice(0, 3);
-  live.seats[role] = seat;
-  live.onChange?.();
+export function seatsForWorkspace(world, workspace) {
+  const scopes = world.live?.seatsByWorkspace;
+  const key = workspaceKey(workspace);
+  return key && scopes && Object.hasOwn(scopes, key) ? scopes[key] : undefined;
 }
 
-/** 这个岗位最近做过什么（最新在前，最多 3 条）。 */
-export function seatMemory(world, role) {
-  return world.live?.seats?.[role]?.memory ?? [];
+function ensureSeats(world, workspace) {
+  const key = workspaceKey(workspace);
+  if (!world.live || !key) return undefined;
+  const scopes = (world.live.seatsByWorkspace ??= Object.create(null));
+  if (!Object.hasOwn(scopes, key)) scopes[key] = Object.create(null);
+  return scopes[key];
 }
 
-export function bindSeat(world, role, childId, name) {
-  const live = world.live;
-  if (!live || !role || !childId) return undefined;
-  live.seats = live.seats ?? {};
-  live.seats[role] = { ...live.seats[role], childId: String(childId), name: name ?? null, at: Date.now() };
-  live.onChange?.();
-  return live.seats[role];
+/** Reuse a role only within its own workspace. */
+export function seatOf(world, role, workspace) {
+  const seats = seatsForWorkspace(world, workspace);
+  return role && seats && Object.hasOwn(seats, role) ? seats[role] : undefined;
+}
+
+export function rememberSeat(world, role, entry, workspace) {
+  if (!role) return;
+  const seats = ensureSeats(world, workspace);
+  if (!seats) return;
+  const seat = seatOf(world, role, workspace) ?? { childId: null, name: null };
+  seats[role] = { ...seat, memory: [entry, ...(seat.memory ?? [])].slice(0, 3) };
+  world.live.onChange?.();
+}
+
+export function seatMemory(world, role, workspace) {
+  return seatOf(world, role, workspace)?.memory ?? [];
+}
+
+export function bindSeat(world, role, childId, name, workspace) {
+  if (!role || !childId) return undefined;
+  const seats = ensureSeats(world, workspace);
+  if (!seats) return undefined;
+  seats[role] = { ...seatOf(world, role, workspace), childId: String(childId), name: name ?? null, at: Date.now() };
+  world.live.onChange?.();
+  return seats[role];
 }
 
 /** 落盘用的最小状态：工单本身。名册不存，重启后用 ctx.agents.list() 重建。 */
@@ -95,7 +109,9 @@ export function serializeWork(world) {
     version: 1,
     ticketSeq: world.ticketSeq,
     tickets: world.tickets,
+    // Legacy unscoped data is retained for archival recovery, never read by dispatch or the panel.
     seats: world.live?.seats ?? {},
+    seatsByWorkspace: world.live?.seatsByWorkspace ?? {},
   };
 }
 
@@ -112,5 +128,6 @@ export function hydrateWork(world, payload) {
   }
   if (!world.live) world.live = { available: true, agents: {}, seq: 0 };
   world.live.seats = payload.seats ?? {};
+  world.live.seatsByWorkspace = payload.seatsByWorkspace ?? {};
   return true;
 }

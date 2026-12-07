@@ -210,8 +210,10 @@ if (WITH_AGENTS) {
     name: '产品需求评审',
     prompt: { content: [{ type: 'text', text: '整理本期产品需求、用户流程与验收标准' }] },
   });
-  // 补测试那张已经交回来了
-  fire('subagent/end', { childSessionId: 'preview-p2', status: 'completed' });
+  // 产品岗交付了示例结果；预览仍为只读。
+  fire('subagent/end', { childSessionId: 'preview-p2', stopReason: 'completed', lastAssistantMessage: [
+    { type: 'text', text: '示例交付：需求说明和首页验收清单已整理，等待项目负责人审核。' },
+  ] });
   fire('agent/status', { agent: { id: 'preview-child' }, status: 'running' });
   fire('agent/inbox/inserted', {
     agent: { id: 'preview-child' },
@@ -336,8 +338,15 @@ async function renderPage(url) {
   // 缩放 / 平移 / 旋转在这里也能真用。?angle=30&zoom=1.4 可直接看某个视角。
   const angle = Number(url.searchParams.get('angle') ?? 0);
   const zoom = Number(url.searchParams.get('zoom') ?? 1);
+  // ?open=1：把第一张玩家详情卡展开，方便截图检查（预览专用的调试开关）
+  const openFirst = url.searchParams.get('open') === '1'
+    ? '<script>(function(){var f=document.querySelector(".npl-figure");if(f)f.open=true;})();</script>'
+    : '';
   const camera = panelPlugin?.mountCamera
     ? `<script>(function(){var mount=${panelPlugin.mountCamera.toString()};window.__nplCamera=mount(document.getElementById('root'),{zoom:${Number.isFinite(zoom) ? zoom : 1}});})();</script>`
+    : '';
+  const queueNavigation = panelPlugin?.focusOfficeItem
+    ? `<script>(function(focus){var root=document.getElementById('root');root.addEventListener('click',function(e){var el=e.target.closest?.('[data-npl-jump-kind]');if(el)focus(root,{kind:el.dataset.nplJumpKind,id:el.dataset.nplJumpId});});})(${panelPlugin.focusOfficeItem.toString()});</script>`
     : '';
   return `<!doctype html>
 <html lang="zh-CN">
@@ -350,6 +359,8 @@ async function renderPage(url) {
 <body>
 <div id="root">${markup}</div>
 ${camera}
+${queueNavigation}
+${openFirst}
 <script>(${animatePreview.toString()})(${panelPlugin.walkFigure.toString()});</script>
 </body>
 </html>`;

@@ -6,7 +6,7 @@
  */
 
 import { readSessionContext } from './context.js';
-import { ticketFor } from './work.js';
+import { ticketFor, seatsForWorkspace } from './work.js';
 import { TEAM, inferTeam } from '../core/team.js';
 import { DISPATCH_ROLES } from '../core/roles.js';
 
@@ -172,7 +172,10 @@ export function liveSnapshot(world, workspace = world.live?.workspace ?? null, w
   }
 
   // 岗位记忆：页面上要能看见「这个岗位干过什么」
-  const seats = Object.entries(live.seats ?? {})
+  // Without a specific viewport, do not blend different workspaces into the same role card.
+  const scopes = Object.keys(live.seatsByWorkspace ?? {});
+  const memoryWorkspace = workspace ?? (scopes.length === 1 ? scopes[0] : null);
+  const seats = Object.entries(seatsForWorkspace(world, memoryWorkspace) ?? {})
     .filter(([, seat]) => seat && (seat.memory?.length || seat.name))
     .map(([role, seat]) => ({
       role,

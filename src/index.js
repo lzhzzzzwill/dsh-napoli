@@ -15,8 +15,10 @@ import { createFinance, financeText } from './host/finance.js';
 import { TEAM } from './core/team.js';
 import { roleCard, DISPATCH_ROLES } from './core/roles.js';
 import { dispatchWork } from './host/dispatch.js';
-import { sayTo, interruptAgent, handoverTicket } from './host/talk.js';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { sayTo, interruptAgent, handoverTicket, reviewTicket } from './host/talk.js';
+import { reviewSnapshot } from './host/review.js';
+import { readFile } from 'node:fs/promises';
+import { createWorkStore, reconcileOpenWork } from './host/storage.js';
 import { fileURLToPath } from 'node:url';
 import { mountBridge } from './host/bridge.js';
 import { liveSnapshot, seatBoss, setWorkspaceFocus, eventInScope, scopedTickets, ticketWorkspace, restoreTicketWorkspaces } from './host/roster.js';
@@ -48,6 +50,7 @@ function snapshot(world, finance, workspace = world.live?.workspace ?? null) {
   return {
     ok: true,
     officeLayout,
+    storage: world.storage ?? null,
     team: TEAM,
     finance: finance.report(workspace),
     meta: {
@@ -87,6 +90,8 @@ function snapshot(world, finance, workspace = world.live?.workspace ?? null) {
       cwd: ticketWorkspace(world, t),
       note: t.note ?? '',
       result: t.result ?? '',
+      completionSummary: t.completionSummary ?? '',
+      ...reviewSnapshot(t, ticketWorkspace(world, t)),
       priority: t.priority,
       status: t.status,
       real: Boolean(t.real),
@@ -148,27 +153,17 @@ export async function apply(ctx, config = {}) {
   // config.storeDir === null 时不落盘（预览器与测试用）
   const storeDir =
     config.storeDir === null ? null : config.storeDir ?? fileURLToPath(new URL('../data/', import.meta.url));
-  const LIVE_PATH = storeDir ? `${storeDir.replace(/\/+$/, '')}/live.json` : null;
-  let saveTimer = null;
-  const persist = () => {
-    if (!LIVE_PATH || saveTimer) return;
-    saveTimer = setTimeout(async () => {
-      saveTimer = null;
-      try {
-        await mkdir(storeDir, { recursive: true });
-        await writeFile(LIVE_PATH, JSON.stringify(serializeWork(world), null, 2), 'utf8');
-      } catch {
-        /* 落盘失败不影响运行，下次变化还会再试 */
-      }
-    }, 300);
-  };
-  if (LIVE_PATH) {
-    try {
-      hydrateWork(world, JSON.parse(await readFile(LIVE_PATH, 'utf8')));
-    } catch {
-      /* 第一次运行：没有存档 */
-    }
-  }
+  const store = createWorkStore(storeDir, () => serializeWork(world), ctx.logger);
+  world.storage = store.status;
+  const persist = store.schedule;
+  let restored = false;
+  await store.load(payload => {
+    // Reject malformed snapshots up front rather than silently replacing them.
+    if (!payload?.tickets || typeof payload.tickets !== 'object' || Array.isArray(payload.tickets)) return false;
+    if (!Object.values(payload.tickets).every(ticket => ticket && typeof ticket === 'object' && typeof ticket.id === 'string')) return false;
+    restored = hydrateWork(world, payload);
+    return restored;
+  });
 
   /** 谁在跟我说话，谁坐老板桌 —— 每次工具调用前刷新一次。 */
   const refreshBoss = () => {
@@ -193,6 +188,7 @@ export async function apply(ctx, config = {}) {
     mountBridge(ctx, world, { onChange: persist });
   }
 
+  if (restored && reconcileOpenWork(world)) persist();
   void restoreTicketWorkspaces(world, ctx, persist);
 
   // 老板是"你"，不在员工表里，但也要能上班、能递工单
@@ -328,6 +324,7 @@ export async function apply(ctx, config = {}) {
               'ambiguous-target': '同名成员，请指定会话 ID：' + (candidates ?? []).map(c => [c.name, c.id, ...c.tickets].join(' · ')).join('；'),
               'closed-ticket': '这张工单已经结束',
               'handover-pending': '这张工单正在移交',
+              'closed-during-handover': '投递期间原工单已结束，未更改归属',
 
               'empty-text': '要说的话是空的',
               'no-such-agent': `没有这个工位：${args.target}`,
@@ -482,10 +479,23 @@ export async function apply(ctx, config = {}) {
             return;
           }
 
-          // 唯一保留的写操作：清空工单历史（真删，不是假装）。
+          if (body?.kind === 'review') {
+            const result = await reviewTicket(ctx, world, {
+              workspace, ticketId: body.ticketId, decision: body.decision,
+              reason: body.reason, reviewVersion: body.reviewVersion,
+            });
+            const status = result.ok ? 200 : ['stale-review', 'review-pending'].includes(result.error) ? 409 : 400;
+            sendJson(response, status, { ...result, state: snapshot(world, finance, workspace) });
+            return;
+          }
+
+          // 清空工单历史（真删，不是假装）。
           if (body?.kind === 'reset') {
             world.tickets = {};
-            if (world.live) world.live.seats = {};
+            if (world.live) {
+              world.live.seats = {};
+              world.live.seatsByWorkspace = {};
+            }
             persist();
             sendJson(response, 200, { ok: true, state: snapshot(world, finance, workspace) });
             return;
@@ -504,13 +514,9 @@ export async function apply(ctx, config = {}) {
     'dsh-napoli: act route',
   );
 
-  ctx.on?.('dispose', () => {
+  ctx.on?.('dispose', async () => {
     finance.close();
-    // 退出时取消待写的存档：否则删掉的旧工单会被一次迟到的写回"复活"
-    if (saveTimer) {
-      clearTimeout(saveTimer);
-      saveTimer = null;
-    }
+    await store.close();
     ctx.logger?.info?.(
       `[dsh-napoli] 下线：在岗 ${Object.keys(world.live?.agents ?? {}).length}，工单 ${Object.keys(world.tickets).length}`,
     );

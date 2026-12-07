@@ -18,7 +18,7 @@
  */
 import { existsSync, statSync } from 'node:fs';
 import { seedDispatch, labelDispatch } from './bridge.js';
-import { seatOf, seatMemory, bindSeat, openRealTicket } from './work.js';
+import { seatOf, seatMemory, bindSeat, openRealTicket, workspaceKey } from './work.js';
 import { emit } from '../core/world.js';
 import { shortTitle } from './naming.js';
 import { DISPATCH_ROLES, personaFor } from '../core/roles.js';
@@ -67,19 +67,20 @@ function dispatchableCwd(dir) {
 function pickParent(ctx, world, workspace) {
   const agents = ctx.get?.('agents');
   if (!agents) return undefined;
+  const scope = workspaceKey(workspace);
   try {
     const bossId = world.live?.bossId;
-    if (bossId && (!workspace || world.live?.agents?.[bossId]?.cwd === workspace)) {
+    if (bossId && (!scope || workspaceKey(world.live?.agents?.[bossId]?.cwd) === scope)) {
       const boss = agents.get?.(bossId);
       if (boss) return boss;
     }
     const live = agents.list?.() ?? [];
 
-    if (workspace) {
+    if (scope) {
       const sessions = ctx.get?.('sessions');
       const sameCwd = live.find((agent) => {
         try {
-          return sessions?.get?.(agent.id)?.header?.cwd === workspace;
+          return workspaceKey(sessions?.get?.(agent.id)?.header?.cwd) === scope;
         } catch {
           return false;
         }
@@ -102,17 +103,6 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
 
   // 岗位是"分配"的，不是猜的：只接受分工表里有的
   const roleKey = role && Object.hasOwn(DISPATCH_ROLES, role) ? String(role) : null;
-  // 人设优先取"在岗团队"的岗位人设（8 个岗位都有）；
-  // 老的 5 岗位（秘书/策划/开发/测试/后勤）只给 demo 用，兜底即可。
-  const persona = TEAM[roleKey] ? personaOf(roleKey) : personaFor(roleKey);
-  const memory = roleKey ? seatMemory(world, roleKey) : [];
-  const memoryText = memory.length
-    ? `你这个岗位最近做过这些活，沿用它们的做法和标准：\n${memory
-        .map((m, i) => `${i + 1}. ${m.title}（${m.result}）${m.summary ? ` → ${m.summary}` : ''}`)
-        .join('\n')}`
-    : '';
-  const fullPrompt = [persona, memoryText, `任务：\n${text}`].filter(Boolean).join('\n\n');
-
   const subagents = ctx.get?.('subagents');
   if (!subagents?.startActivation) return { ok: false, error: 'no-subagent-service' };
 
@@ -124,17 +114,30 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
 
   // 范围可能指向一个已经被删掉的目录：那种 cwd 传下去只会让激活在最后一步被拒
   const cwd = dispatchableCwd(workspace);
+  let parentCwd;
+  try { parentCwd = ctx.get?.('sessions')?.get?.(parent.id)?.header?.cwd; } catch { /* No reliable parent scope. */ }
+  const scope = workspaceKey(workspace);
+  // A deleted or missing target may inherit another parent's cwd. Do not load memory for either scope unless they agree.
+  const memoryScope = scope && (cwd || workspaceKey(parentCwd ?? world.live?.agents?.[parent.id]?.cwd) === scope) ? scope : null;
+  const persona = TEAM[roleKey] ? personaOf(roleKey) : personaFor(roleKey);
+  const memory = seatMemory(world, roleKey, memoryScope);
+  const memoryText = memory.length
+    ? `你这个岗位最近做过这些活，沿用它们的做法和标准：\n${memory
+        .map((m, i) => `${i + 1}. ${m.title}（${m.result}）${m.summary ? ` → ${m.summary}` : ''}`)
+        .join('\n')}`
+    : '';
+  const fullPrompt = [persona, memoryText, `任务：\n${text}`].filter(Boolean).join('\n\n');
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10 * 60 * 1000);
 
   // 角色持久身份：这个岗位已经有常驻子会话，就把新活递给它（带着它自己的记忆）。
   let reuseError = '';
-  const seat = seatOf(world, roleKey);
+  const seat = seatOf(world, roleKey, memoryScope);
   // DSH 里 startActivation 起的是"一次性"子代理，prompt 续接会被拒；
   // 所以只在它此刻还在岗（还没结束）时试一次，否则直接用岗位记忆 + 新开。
   const seatAgent = world.live?.agents?.[seat?.childId];
-  const seatLive = seatAgent && (!workspace || seatAgent.cwd === workspace);
+  const seatLive = memoryScope && seatAgent && workspaceKey(seatAgent.cwd) === memoryScope;
   if (seatLive && subagents.prompt) {
     try {
         await subagents.prompt(
@@ -189,7 +192,7 @@ export async function dispatchWork(ctx, world, { prompt, name, role, provider: p
     // 竞态：事件可能已经先到，再盖一次名字和岗位
     labelDispatch(world, childId, name, roleKey);
     // 记住这个岗位的常驻会话，下次同岗位直接复用
-    if (roleKey) bindSeat(world, roleKey, childId, name);
+    if (roleKey) bindSeat(world, roleKey, childId, name, memoryScope);
     const ticketId = world.tickets && Object.values(world.tickets).find((t) => t.childId === childId)?.id;
     if (cwd && ticketId && !world.tickets[ticketId].cwd) world.tickets[ticketId].cwd = cwd;
     return { ok: true, childId, provider: provider.name, role: roleKey, ticketId, ...(reuseError ? { reuseError } : {}) };

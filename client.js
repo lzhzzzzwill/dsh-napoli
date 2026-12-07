@@ -96,6 +96,10 @@ window.__ModuleLoader__.load({
       .npl-cell .npl-inspector,.npl-figure .npl-inspector{box-sizing:border-box;width:min(265px,47cqw);max-width:none;max-height:min(320px,24cqw);overflow:auto;overscroll-behavior:contain;user-select:text}
       .npl-cell[data-upper=true] .npl-inspector{bottom:auto;top:115%}
       .npl-inspector small{font-size:10px;color:#646452}
+      .npl-inspector-close{position:absolute;top:5px;right:5px;width:20px;height:20px;display:flex;align-items:center;justify-content:center;border:1px solid #c9b892;border-radius:5px;background:#fffdf6;color:#5b5342;font:600 13px/1 sans-serif;cursor:pointer;padding:0}
+      .npl-inspector-close:hover{background:#f1e7cd;border-color:#a9936a}
+      .npl-inspector-close:focus-visible{outline:2px solid #2864b4;outline-offset:1px}
+      .npl-figure .npl-inspector>.npl-identity{padding-right:24px}
       .npl-context{display:flex;align-items:center;gap:6px;font-size:10px;color:#646452}
       .npl-context>i{flex:none;width:64px;height:6px;border-radius:3px;background:#00000018;overflow:hidden}
       .npl-context>i>b{display:block;height:100%;background:#337e66}
@@ -126,10 +130,10 @@ window.__ModuleLoader__.load({
       .npl-cam-btn:focus-visible{outline:2px solid #ffe3a1;outline-offset:1px}
       .npl-cam-read{min-width:38px;text-align:center;color:#ffe3a1;font-variant-numeric:tabular-nums}
       .npl-cam-hint{color:#c9e0d6;font-size:10px;white-space:nowrap}
-      .npl-map-viewport{position:relative;overflow:hidden;max-width:100%;background:#c5e5f1 url('/api/dsh-napoli/art/napoli-water.png') repeat;background-size:calc(100% * var(--npl-scale,1)) calc(100% * var(--npl-scale,1));background-position:calc(50% + var(--npl-pan-x,0px)) calc(50% + var(--npl-pan-y,0px));touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;transition:--npl-scale .18s ease-out,--npl-pan-x .18s ease-out,--npl-pan-y .18s ease-out}
+      .npl-map-viewport{position:relative;overflow:hidden;max-width:100%;background:var(--npl-water-color,#c5e5f1) url('/api/dsh-napoli/art/napoli-water.png') repeat;background-blend-mode:var(--npl-water-blend,normal);background-size:calc(100% * var(--npl-scale,1)) calc(100% * var(--npl-scale,1));background-position:calc(50% + var(--npl-pan-x,0px)) calc(50% + var(--npl-pan-y,0px));touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;transition:--npl-scale .18s ease-out,--npl-pan-x .18s ease-out,--npl-pan-y .18s ease-out}
       .npl-map-viewport:focus-visible{outline:3px solid #2864b4;outline-offset:-3px}
       .npl-map-viewport.npl-dragging{cursor:grabbing;transition:none}
-      .npl-floor{position:absolute;left:50%;top:50%;width:100%;height:100%;container-type:inline-size;isolation:isolate;image-rendering:pixelated;background:#c5e5f1 url('/api/dsh-napoli/art/napoli-office.png') center/100% 100% no-repeat;color:#e8dfc9;transform-origin:50% 50%;transform:translate(-50%,-50%) translate(var(--npl-pan-x,0px),var(--npl-pan-y,0px)) scale(var(--npl-scale,1));will-change:transform;backface-visibility:hidden}
+      .npl-floor{position:absolute;left:50%;top:50%;width:100%;height:100%;container-type:inline-size;isolation:isolate;image-rendering:pixelated;background:transparent url('/api/dsh-napoli/art/napoli-office.png') center/100% 100% no-repeat;color:#e8dfc9;transform-origin:50% 50%;transform:translate(-50%,-50%) translate(var(--npl-pan-x,0px),var(--npl-pan-y,0px)) scale(var(--npl-scale,1));will-change:transform;backface-visibility:hidden}
       .npl-map:has(input[name=hide-pins]:checked) .npl-pin{visibility:hidden}
       .npl-zone{position:absolute;transform:translate(-50%,-50%);pointer-events:none;white-space:nowrap;border-radius:2px;padding:2px 5px;border-left:3px solid var(--zone-color);background:#fff5dfed;color:#3e5354;font-size:clamp(9px,1.12cqw,13px);font-weight:650;letter-spacing:.04em}
       .npl-map:has(input[name=hide-pins]:checked) .npl-zone{visibility:hidden}
@@ -198,6 +202,19 @@ window.__ModuleLoader__.load({
       .npl-ticket-body{padding:2px 14px 12px 28px;color:#445852;font-size:12px}
       .npl-ticket-body p{margin:0;white-space:pre-wrap}
       .npl-ticket-body select{max-width:100%;justify-self:start}
+      .npl-chip[data-state=review]{background:#f7e8b6;color:#5e4817}
+      .npl-chip[data-state=returned]{background:#f8e0d2;color:#7f3924}
+      .npl-attention{margin:0 20px 7px;padding:7px 10px;display:flex;flex-wrap:wrap;align-items:baseline;gap:5px 12px;
+        background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:6px;max-height:24vh;overflow:auto;flex:none}
+      .npl-attention-group>summary,.npl-ticket-history>summary{cursor:pointer;font-weight:550}
+      .npl-attention-items{display:flex;flex-wrap:wrap;gap:4px;padding:5px 0}
+      .npl-attention-items .npl-btn{white-space:normal;text-align:left}
+      .npl-delivery,.npl-review,.npl-ticket-history{border-top:1px solid #ded5be;padding-top:7px;margin-top:2px}
+      .npl-delivery{display:grid;gap:5px}.npl-ticket-controls{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+      .npl-review .npl-input{flex:1 1 14em;min-width:0}.npl-review-error{color:#9a302d}
+      .npl-artifacts,.npl-ticket-history ol{margin:4px 0;padding-inline-start:18px}.npl-artifacts li,.npl-ticket-history li{margin:4px 0}
+      .npl-artifacts li>*+*,.npl-ticket-history li>*+*{margin-inline-start:6px}.npl-delivery code{overflow-wrap:anywhere}
+      .npl-ticket-history time,.npl-ticket-history small{color:#52665b}
       .npl-archive,.npl-context-ledger{margin-top:10px;border-top:1px solid #c9d3c7;padding-top:8px}
       .npl-archive>summary,.npl-ledger-details>summary,.npl-ledger-session>summary{cursor:pointer;padding:5px 0}
       .npl-archive>summary{font-weight:600}
@@ -552,7 +569,31 @@ window.__ModuleLoader__.load({
         if (rest && old && route && old !== route) return walkFigure(figure.current, old, route);
       }, [route, !!rest]);
       const bubble = agent.bubble && Date.now() - agent.bubble.at < 120000 ? agent.bubble.text : '';
-      return h('details', { ref: figure, className: 'npl-figure' + (inAisle ? ' npl-standing' : ''), style: spot && { ...spot, '--anchor-x': parseFloat(spot.left) + 'cqw' },
+      /** 关掉详情：按钮、Esc、点面板外面都能关。 */
+      const closeInspector = () => {
+        const node = figure.current;
+        if (!node) return;
+        node.open = false;
+        const summary = node.querySelector('summary');
+        if (summary) summary.focus({ preventScroll: true });
+      };
+      useEffect(() => {
+        const node = figure.current;
+        if (!node) return undefined;
+        // 点卡片外面就收起：弹层"关不掉"是这里最常见的抱怨
+        const onOutside = (event) => {
+          if (node.open && !node.contains(event.target)) node.open = false;
+        };
+        const doc = node.ownerDocument;
+        doc.addEventListener('pointerdown', onOutside, true);
+        return () => doc.removeEventListener('pointerdown', onOutside, true);
+      }, []);
+      return h('details', { ref: figure, onKeyDown: (event) => {
+        if (event.key === 'Escape' && figure.current?.open) {
+          event.stopPropagation();
+          closeInspector();
+        }
+      }, className: 'npl-figure' + (inAisle ? ' npl-standing' : ''), style: spot && { ...spot, '--anchor-x': parseFloat(spot.left) + 'cqw' },
         'data-agent-id': agent.id, 'data-route': route, 'data-rest': rest?.area,
         'data-busy': agent.status === 'running' ? 'true' : undefined,
         'data-location': location,
@@ -564,6 +605,13 @@ window.__ModuleLoader__.load({
             h('b', null, place), h('span', null, agent.name)),
           h('span', { className: 'npl-action' }, label)),
         h('div', { className: 'npl-inspector' },
+          h('button', {
+            type: 'button',
+            className: 'npl-inspector-close',
+            'aria-label': '关闭详情',
+            title: '关闭详情（Esc）',
+            onClick: (event) => { event.preventDefault(); event.stopPropagation(); closeInspector(); },
+          }, '×'),
           h('div', { className: 'npl-identity' }, h(Sprite, { agent, pose: 'idle', portrait: true, atlas }), h('strong', null, agent.name)),
           h('span', null, [place, agent.roleLabel, agent.parent ? '子智能体' : '主智能体', agent.preset].filter(Boolean).join(' · ')),
           h(SessionWork, { agent, tickets, label }),
@@ -760,7 +808,23 @@ window.__ModuleLoader__.load({
           onAssign ? h('button', { type: 'button', className: 'npl-btn npl-btn-mini', onClick: () => onAssign(job.id) }, '按此岗位派活') : null));
     }
 
-    function Floor({ stations, liveAgents, aisle, roleSeats = [], tickets, events, preview, layout, team, onAssign, onTalk, finance, previewVisits }) {
+    // Only the water layer changes: keep its pixel-wave luminance, foreground art, sprites and labels.
+    function workspaceWaterColor(workspace) {
+      if (typeof workspace !== 'string' || !/^(?:\/|[a-z]:[\\/]|\\\\)/i.test(workspace)) return null;
+      const key = workspace.replace(/[\\/]+$/, '') || '/';
+      let hash = 2166136261;
+      for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 16777619);
+      // Spread similar project names across the palette; derive every tint solely from its path.
+      hash = Math.imul(hash ^ (hash >>> 16), 0x7feb352d);
+      hash = Math.imul(hash ^ (hash >>> 15), 0x846ca68b);
+      hash = (hash ^ (hash >>> 16)) >>> 0;
+      const hues = [22, 39, 67, 92, 124, 148, 166, 184, 207, 231, 255, 281, 312, 336];
+      const hue = hues[hash % hues.length] + ((hash >>> 8) % 7 - 3);
+      return `hsl(${hue} ${35 + ((hash >>> 16) % 19)}% 73%)`;
+    }
+
+    function Floor({ stations, liveAgents, aisle, roleSeats = [], tickets, events, preview, layout, team, onAssign, onTalk, finance, previewVisits, workspace }) {
+      const waterColor = workspaceWaterColor(workspace);
       const atlas = useCharacterAtlas(layout.characterAtlas);
       const deskJobs = new Map(Object.entries(team).map(([id, job]) => [job.station, { ...job, id }]));
       const members = [...liveAgents, ...aisle];
@@ -831,6 +895,7 @@ window.__ModuleLoader__.load({
           'data-size': layout.size.join(' '),
           style: {
             aspectRatio: layout.size.join(' / '),
+            ...(waterColor ? { '--npl-water-color': waterColor, '--npl-water-blend': 'luminosity' } : {}),
             '--npl-scale': '1',
             '--npl-pan-x': '0px',
             '--npl-pan-y': '0px',
@@ -918,6 +983,7 @@ window.__ModuleLoader__.load({
       done: '完成',
       aborted: '中断',
       bounced: '被打回',
+      returned: '待重新分派',
     };
 
     const elapsedOf = (ticket) => {
@@ -930,11 +996,98 @@ window.__ModuleLoader__.load({
       return `${(ms / 3600000).toFixed(1)}h`;
     };
 
-    /** 一张真实的工单：来自子智能体任务，不是页面捏的。 */
-    function TicketRow({ ticket: t, agents, onHandover }) {
+    const ACTION_LABELS = {
+      create: '创建', handover: '移交', submit: '提交验收', approve: '验收通过',
+      return: '退回补做', cancel: '中断', complete: '完成', retry: '重新派发',
+    };
+
+    const safeLink = value => {
+      if (typeof value !== 'string' || !/^https?:\/\//i.test(value)) return null;
+      try {
+        const url = new URL(value);
+        return url.username || url.password ? null : url.href;
+      } catch { return null; }
+    };
+
+    // Only an explicitly reported absolute file inside the ticket's project may open here.
+    const scopedArtifactPath = (path, cwd) => {
+      if (typeof path !== 'string' || typeof cwd !== 'string' || /[\x00-\x1f\\]/.test(path)) return null;
+      const root = cwd.replace(/\/+$/, '');
+      if (!root.startsWith('/') || !path.startsWith(root + '/')) return null;
+      if (path.split('/').some(part => part === '..' || part === '.')) return null;
+      return path;
+    };
+
+    function DeliveryCard({ ticket: t, onOpenSession, onOpenFile, onCopy }) {
+      const delivery = t.delivery;
+      const summary = delivery?.summary || t.completionSummary;
+      const sessionId = delivery?.sessionId || t.sessionId || t.owner;
+      const artifacts = Array.isArray(delivery?.artifacts) ? delivery.artifacts : [];
+      if (!summary && !sessionId && !artifacts.length) return null;
+      return h('section', { className: 'npl-delivery', 'aria-label': '交付与会话' },
+        h('b', null, delivery && (t.status === 'returned' || t.status === 'working') ? '上次交付与会话' : '交付与会话'),
+        summary ? h('p', null, summary) : null,
+        artifacts.length ? h('ul', { className: 'npl-artifacts' }, artifacts.slice(0, 12).map((artifact, i) => {
+          if (!artifact || typeof artifact !== 'object') return null;
+          const href = safeLink(artifact.url);
+          const path = scopedArtifactPath(artifact.path, t.cwd);
+          const commit = typeof artifact.commit === 'string' && /^(?:[0-9a-f]{7,40}|[0-9a-f]{64})$/i.test(artifact.commit) ? artifact.commit : null;
+          const label = artifact.label || path || commit || href;
+          if (!label || (!href && !path && !commit)) return null;
+          return h('li', { key: i },
+            href ? h('a', { href, target: '_blank', rel: 'noopener noreferrer' }, label)
+              : path && sessionId && onOpenFile ? h('button', { type: 'button', className: 'npl-btn npl-btn-mini',
+                onClick: () => onOpenFile(sessionId, path) }, '打开文件 · ' + label)
+              : h('code', null, path || commit),
+            !href && onCopy && (path || commit) ? h('button', { type: 'button', className: 'npl-btn npl-btn-mini',
+              onClick: () => onCopy(path || commit, path ? '文件路径' : '提交号') }, '复制') : null);
+        })) : null,
+        sessionId ? h('div', { className: 'npl-ticket-controls' },
+          onOpenSession ? h('button', { type: 'button', className: 'npl-btn npl-btn-mini',
+            onClick: () => onOpenSession(sessionId) }, delivery?.sessionId ? '打开交付会话' : '打开负责会话') : null,
+          onCopy ? h('button', { type: 'button', className: 'npl-btn npl-btn-mini', onClick: () => onCopy(sessionId, '会话 ID') }, '复制会话 ID')
+            : h('code', { title: '会话 ID' }, sessionId)) : null);
+    }
+
+    function ReviewControls({ ticket, onReview }) {
+      const [reason, setReason] = useState('');
+      const [busy, setBusy] = useState(false);
+      const [failure, setFailure] = useState('');
+      const submitting = useRef(false);
+      const submit = async decision => {
+        if (submitting.current || (decision === 'return' && !reason.trim())) return;
+        submitting.current = true;
+        setBusy(true);
+        setFailure('');
+        try {
+          await onReview(ticket, decision, reason.trim());
+          setReason('');
+        } catch (err) {
+          setFailure(err.message || String(err));
+        } finally {
+          submitting.current = false;
+          setBusy(false);
+        }
+      };
+      return h('div', { className: 'npl-review', 'aria-label': '工单验收' },
+        h('b', null, '验收此交付'),
+        h('div', { className: 'npl-ticket-controls' },
+          h('button', { type: 'button', className: 'npl-btn npl-btn-primary npl-approve', disabled: busy,
+            onClick: () => submit('approve') }, '确认完成'),
+          h('input', { className: 'npl-input npl-rework-reason', value: reason, maxLength: 600,
+            'aria-label': '退回原因', placeholder: '退回时写清需要改什么', onChange: e => setReason(e.target.value) }),
+          h('button', { type: 'button', className: 'npl-btn npl-rework', disabled: busy || !reason.trim(),
+            onClick: () => submit('return') }, '退回补做')),
+        failure ? h('small', { className: 'npl-review-error', role: 'alert' }, failure) : null);
+    }
+
+    /** 一张真实工单：交付信息、验收和时间线跟工单走。 */
+    function TicketRow({ ticket: t, agents, onHandover, onReview, onOpenSession, onOpenFile, onCopy }) {
       const owner = agents.find(a => a.id === t.owner);
-      const recipients = agents.filter(a => a.id !== t.owner);
-      return h('details', { className: 'npl-ticket' },
+      const recipients = agents.filter(a => t.status === 'returned' || a.id !== t.owner);
+      const timeline = Array.isArray(t.history) ? t.history : [];
+      const person = id => !id ? '' : id === 'user' ? '你' : agents.find(a => a.id === id)?.name || id;
+      return h('details', { className: 'npl-ticket', 'data-ticket-id': t.id },
         h('summary', null, h('small', null, t.id), h('b', null, t.title),
           h('small', { title:owner ? sessionLabel(owner) : t.roleLabel }, owner?.name || t.roleLabel || '未分工'),
           h('span', { className: 'npl-chip', 'data-state': t.status }, TICKET_LABEL[t.status] || t.status)),
@@ -944,7 +1097,17 @@ window.__ModuleLoader__.load({
           h('div', null, [t.roleLabel, elapsedOf(t), t.lastAction && '最近工具 · ' + t.lastAction].filter(Boolean).join(' / ')),
           h('small', null, '工作区 · ' + (t.cwd || '来源未知')),
           t.note || t.result ? h('small', null, t.note || t.result) : null,
-          onHandover && recipients.length > 0 && !closedTicket(t) ? h('select', {
+          h(DeliveryCard, { ticket:t, onOpenSession, onOpenFile, onCopy }),
+          t.status === 'review' && t.reviewVersion && onReview
+            ? h(ReviewControls, { key: t.reviewVersion, ticket: t, onReview }) : null,
+          timeline.length ? h('details', { className: 'npl-ticket-history' }, h('summary', null, '工单时间线 · ' + timeline.length),
+            h('ol', null, timeline.slice(-20).map((item, i) => h('li', { key: i },
+              h('b', null, ACTION_LABELS[item.action] || item.action),
+              item.at ? h('time', null, new Date(item.at).toLocaleString('zh-CN', { hour12: false })) : null,
+              [person(item.from), person(item.to)].filter(Boolean).length
+                ? h('span', null, [person(item.from), person(item.to)].filter(Boolean).join(' → ')) : null,
+              item.note ? h('small', null, item.note) : null)))) : null,
+          onHandover && recipients.length > 0 && !closedTicket(t) && t.status !== 'review' ? h('select', {
             className: 'npl-input', value: '', 'aria-label': '移交 ' + t.id,
             onChange: e => onHandover(t.id, e.target.value),
           }, h('option', { value: '' }, '移交…'),
@@ -952,15 +1115,53 @@ window.__ModuleLoader__.load({
     }
 
     const closedTicket = t => t.status === 'done' || t.status === 'aborted';
-    function TicketTray({ tickets, agents, onHandover }) {
+    function TicketTray({ tickets, agents, ...actions }) {
       const pending = [], closed = [];
       for (const t of [...tickets].reverse()) (closedTicket(t) ? closed : pending).push(t);
-      const row = t => h(TicketRow, { key: t.id, ticket: t, agents, onHandover });
+      const row = t => h(TicketRow, { key: t.id, ticket: t, agents, ...actions });
       return h('section', { className: 'npl-tray' },
         h('h3', { className: 'npl-h3' }, '文件筐 · ' + tickets.length + ' 张工单'),
         pending.length ? h('div', null, h('h4', null, '未结 · ' + pending.length), pending.map(row))
           : h('p', null, '当前没有未结工单'),
         closed.length ? h('details', { className: 'npl-archive' }, h('summary', null, '已结束 · ' + closed.length + ' 张'), closed.map(row)) : null);
+    }
+
+    function focusOfficeItem(root, item) {
+        const attr = item.kind === 'ticket' ? 'data-ticket-id' : 'data-agent-id';
+        const node = Array.from(root?.querySelectorAll('details[' + attr + ']') || [])
+          .find(el => el.getAttribute(attr) === String(item.id));
+        if (!node) return;
+        const archive = node.closest('.npl-archive');
+        if (archive) archive.open = true;
+        node.open = true;
+        node.scrollIntoView?.({ block: 'nearest' });
+        node.querySelector('summary')?.focus?.({ preventScroll: true });
+    }
+
+    function AttentionQueue({ tickets, agents, onJump }) {
+      const work = [...tickets].reverse();
+      const review = work.filter(t => t.status === 'review')
+        .map(t => ({ id:t.id, kind:'ticket', label:t.id + ' · ' + t.title }));
+      const returned = work.filter(t => t.status === 'returned')
+        .map(t => ({ id:t.id, kind:'ticket', label:t.id + ' · ' + t.title }));
+      const agentItem = a => {
+        const active = work.filter(t => t.owner === a.id && t.status === 'working');
+        return active.length === 1 ? { id:active[0].id, kind:'ticket', label:a.name + ' · ' + active[0].title }
+          : { id:a.id, kind:'agent', label:a.name };
+      };
+      const awaiting = a => a.tool === 'ask_user' && a.deviceActive !== false;
+      const reply = agents.filter(awaiting).map(agentItem);
+      const blocked = agents.filter(a => a.status === 'blocked' && !awaiting(a)).map(agentItem);
+      if (!review.length && !reply.length && !blocked.length && !returned.length) return null;
+      return h('section', { className: 'npl-attention', 'aria-label': '待处理' },
+        h('b', null, '待处理'),
+        [['等你回复',reply],['待验收',review],['卡住',blocked],['待重新分派',returned]]
+          .filter(([, items]) => items.length).map(([title, items]) => h('details', { key: title, className: 'npl-attention-group' },
+            h('summary', null, title + ' · ' + items.length),
+            h('div', { className:'npl-attention-items' }, items.map((item, i) =>
+              h('button', { key: item.kind + ':' + item.id + ':' + i, type:'button', className:'npl-btn npl-btn-mini',
+                'data-npl-jump-kind': item.kind, 'data-npl-jump-id': item.id,
+                onClick: () => onJump(item) }, item.label))))));
     }
 
     function EventItem(props) {
@@ -990,10 +1191,19 @@ window.__ModuleLoader__.load({
         h('path', { fill: '#446e7b', d: 'M1 21h21v1H1z' }));
     }
 
+    const REVIEW_ERRORS = {
+      'review-required': '这张工单不在待验收状态，请刷新后再试。',
+      'stale-review': '交付有更新，请查看最新版本后再验收。',
+      'review-pending': '正在处理这次验收，请稍候。',
+      'no-such-ticket': '当前工作区找不到这张工单。',
+      'invalid-review-reason': '请填写 1 到 600 字的退回原因。',
+    };
+
     function OfficePanel(props) {
       // initialSnap 只是给测试用的入口；宿主不会传它，正常挂载时是 null。
       const [snap, setSnap] = useState(props && props.initialSnap ? props.initialSnap : null);
       const [error, setError] = useState('');
+      const panelRoot = useRef(null);
 
       // null = 跟随宿主焦点（你在哪个工作区和它说话，就看哪个）；字符串 = 手动锁定；'ALL' = 全部
       const [scope, setScope] = useState(props?.initialScope ?? null);
@@ -1051,6 +1261,27 @@ window.__ModuleLoader__.load({
         };
       }, [scope]);
 
+      const scopeReady = scope === 'ALL' ? snap?.live?.scope == null : !scope || scope === snap?.live?.scope;
+      const jumpTo = item => focusOfficeItem(panelRoot.current, item);
+
+      const copyText = async (text, label) => {
+        try {
+          if (!globalThis.navigator?.clipboard?.writeText) throw new Error('clipboard unavailable');
+          await navigator.clipboard.writeText(text);
+          setNotice('已复制' + label);
+        } catch {
+          setNotice('复制不可用：' + text);
+        }
+      };
+      const openSession = props?.onOpenSession ? async sessionId => {
+        try { await props.onOpenSession(sessionId); }
+        catch (err) { setNotice('会话打不开：' + (err.message || String(err))); }
+      } : null;
+      const openFile = props?.onOpenFile ? async (sessionId, path) => {
+        try { await props.onOpenFile(sessionId, path); }
+        catch (err) { setNotice('文件打不开：' + (err.message || String(err))); }
+      } : null;
+
       /** 派一件真活：POST /act {kind:'dispatch'} —— 真的起一个子智能体。 */
       const dispatchTask = async () => {
         const prompt = draft.trim();
@@ -1076,6 +1307,7 @@ window.__ModuleLoader__.load({
 
       /** 页面上的三个真动作：说话 / 叫停 / 移交。 */
       const post = async (body) => {
+        if (!scopeReady) throw new Error('工作区正在切换，请稍候。');
         const res = await fetch(ACT_URL, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
@@ -1085,6 +1317,17 @@ window.__ModuleLoader__.load({
         if (!res.ok || data.ok === false) throw new Error(data.error || `HTTP ${res.status}`);
         // Polling owns the displayed scope, including while a write is in flight.
         return data;
+      };
+
+      const review = async (ticket, decision, reason) => {
+        try {
+          const result = await post({ kind:'review', ticketId:ticket.id, decision, reason, reviewVersion:ticket.reviewVersion });
+          setNotice(decision === 'approve' ? '已确认完成：' + ticket.id
+            : result.status === 'working' || result.dispatched === true ? '已退回补做：' + ticket.id
+            : '已记录退回：' + ticket.id + '，需要重新分派。');
+        } catch (err) {
+          throw new Error(REVIEW_ERRORS[err.message] || err.message || String(err));
+        }
       };
 
       const talk = async (action) => {
@@ -1119,7 +1362,8 @@ window.__ModuleLoader__.load({
           await post({ kind: 'handover', ticketId, target });
           setNotice(`已把 ${ticketId} 移交给 ${target}`);
         } catch (err) {
-          setNotice('移交失败：' + (err.message || String(err)));
+          const reason = err.message === 'closed-during-handover' ? '投递期间原工单已结束，未更改归属' : err.message || String(err);
+          setNotice('移交失败：' + reason);
         }
       };
 
@@ -1142,7 +1386,7 @@ window.__ModuleLoader__.load({
       const events = (snap.events || []).slice().reverse();
       return h(
         'div',
-        { className: 'npl-root' },
+        { className: 'npl-root', ref: panelRoot },
         h('style', null, CSS),
         h(
           'header',
@@ -1168,6 +1412,8 @@ window.__ModuleLoader__.load({
         snap.live?.available === false ? h('div', { className: 'npl-note' }, '此 profile 未接入智能体服务') : null,
         h(ScopeBar, { live: snap.live, scope, onScope: next => { setTalkTarget(''); setScope(next); } }),
         error ? h('div', { className: 'npl-note npl-note-error' }, error) : null,
+        snap.storage?.warning ? h('div', { className: 'npl-note npl-note-error', role: 'status' }, snap.storage.warning) : null,
+        scopeReady ? h(AttentionQueue, { tickets, agents:members, onJump:jumpTo }) : null,
         h(
           'div',
           { className: 'npl-body' },
@@ -1175,7 +1421,7 @@ window.__ModuleLoader__.load({
             'section',
             { className: 'npl-main' },
             stations.length && snap.officeLayout && snap.team
-              ? h(Floor, { stations, liveAgents, aisle, roleSeats: snap.live?.seats, tickets, events, preview: props?.preview, previewVisits: props?.previewVisits, layout: snap.officeLayout, team: snap.team, finance: snap.finance, onTalk: props?.preview ? null : chooseRecipient, onAssign: props?.preview ? null : chooseRole })
+              ? h(Floor, { stations, liveAgents, aisle, workspace: snap.live?.scope, roleSeats: snap.live?.seats, tickets, events, preview: props?.preview, previewVisits: props?.previewVisits, layout: snap.officeLayout, team: snap.team, finance: snap.finance, onTalk: props?.preview ? null : chooseRecipient, onAssign: props?.preview ? null : chooseRole })
               : h('div', { className: 'npl-empty' }, (snap.employees || []).map(emp =>
                   h('div', { key: emp.id }, [emp.station, emp.name, emp.roleLabel, emp.duty].filter(Boolean).join(' · ')))),
             (snap.live?.seats || []).length
@@ -1253,8 +1499,11 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'npl-btn', onClick: () => talk('say'), disabled: !talkDraft.trim() }, '递话'),
               h('button', { type: 'button', className: 'npl-btn', title: '叫停它正在跑的活', onClick: () => talk('interrupt') }, '叫停'),
             ),
-            notice ? h('div', { className: 'npl-note' }, notice) : null,
-            h(TicketTray, { tickets, agents: members, onHandover: props?.preview ? null : handover }),
+            notice ? h('div', { className: 'npl-note', role: 'status' }, notice) : null,
+            h(TicketTray, { tickets, agents: members,
+              onHandover: props?.preview || !scopeReady ? null : handover,
+              onReview: props?.preview || !scopeReady ? null : review,
+              onOpenSession: openSession, onOpenFile: openFile, onCopy: props?.preview ? null : copyText }),
           ),
           h(
             'aside',
@@ -1272,10 +1521,29 @@ window.__ModuleLoader__.load({
     return {
       // 预览页复用同一份相机交互（见 bin/preview.js）。
       mountCamera,
+      focusOfficeItem,
       planBreaks,
       walkFigure,
       inject: ['slots'],
       apply(ctx) {
+        function HostedOfficePanel(props) {
+          // Use the host's own public UI services where present; bare preview and older hosts still work.
+          const workspace = ctx.get?.('uiWorkspace') ?? ctx.uiWorkspace;
+          const sidebar = ctx.get?.('sidebarRight') ?? ctx.sidebarRight;
+          const canOpenSession = typeof workspace?.openSession === 'function';
+          const canOpenFile = typeof sidebar?.openResourceIn === 'function' || (canOpenSession && typeof sidebar?.openResource === 'function');
+          const onOpenSession = canOpenSession ? id => workspace.openSession(id) : null;
+          const onOpenFile = canOpenFile ? async (id, path) => {
+            const address = 'dsh-resource://file/session/' + encodeURIComponent(id) + '/' + path.split('/').map(encodeURIComponent).join('/');
+            if (typeof sidebar.openResourceIn === 'function') {
+              if (canOpenSession) await workspace.openSession(id);
+              return sidebar.openResourceIn(id, address);
+            }
+            await workspace.openSession(id);
+            return sidebar.openResource(address);
+          } : null;
+          return h(OfficePanel, { ...props, onOpenSession, onOpenFile });
+        }
         ctx.slots.inject('sidebar.panellist', () =>
           ctx.slots.register(
             {
@@ -1288,7 +1556,7 @@ window.__ModuleLoader__.load({
           ),
         );
         ctx.slots.inject('main', () =>
-          ctx.slots.register({ name: 'main', key: 'dsh-napoli' }, OfficePanel),
+          ctx.slots.register({ name: 'main', key: 'dsh-napoli' }, HostedOfficePanel),
         );
       },
     };

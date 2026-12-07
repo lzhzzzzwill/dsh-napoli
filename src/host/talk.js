@@ -14,11 +14,37 @@
  * 失败一律返回 { ok:false, error }，交给调用方如实说出去，不假装成功。
  */
 
+import { randomBytes } from 'node:crypto';
 import { TEAM } from '../core/team.js';
+import { submitTicket, ticketEvent } from './review.js';
 import { liveSnapshot, scopedTickets, ticketWorkspace, inWorkspace } from './roster.js';
 
-const transferring = new WeakSet();
+const transferring = new WeakMap();
+const reviewing = new WeakSet();
 const TEXT = (text) => [{ type: 'text', text: String(text ?? '') }];
+
+export const isClosedTicket = ticket => ['done', 'aborted'].includes(ticket?.status);
+export const isTransferredTicket = ticket => Boolean(ticket?.assignedTo);
+export const isExecutingTicket = ticket => ['working', 'idle', 'blocked', 'queued'].includes(ticket?.status);
+
+/** 唯一的回执来自当前接手人的会话；每次移交轮换回执，旧结果不能结单。 */
+export function acceptHandoverReceipt(world, actorId, message) {
+  if (!actorId || typeof message !== 'string') return false;
+  const lines = message.trimEnd().split(/\r?\n/);
+  const match = /^\[napoli:complete:(T\d+):([a-f0-9]{16})\]$/.exec(lines.pop() ?? '');
+  if (!match) return false;
+  const ticket = world.tickets?.[match[1]];
+  if (!ticket || isClosedTicket(ticket)) return false;
+  const summary = lines.join('\n').trim().slice(0, 12000);
+  const pending = transferring.get(ticket);
+  if (pending) {
+    if (pending.targetId !== actorId || pending.receipt !== match[2]) return false;
+    pending.ack = { summary };
+    return true;
+  }
+  if (ticket.assignedTo !== actorId || ticket.handoverReceipt !== match[2]) return false;
+  return submitTicket(world, ticket, actorId, summary);
+}
 
 function services(ctx) {
   return {
@@ -169,7 +195,7 @@ export function interruptAgent(ctx, world, { target, workspace } = {}) {
  * DSH 里子 agent 之间不能直接递活，所以由 root 转发；归属也一并改到接收方。
  */
 export async function handoverTicket(ctx, world, { ticketId, target, note, workspace = world.live?.workspace } = {}) {
-  const ticket = world.tickets?.[ticketId];
+  const ticket = typeof ticketId === 'string' && /^T\d+$/.test(ticketId) ? world.tickets?.[ticketId] : undefined;
   if (!ticket || (workspace && !inWorkspace(ticketWorkspace(world, ticket), workspace))) return { ok: false, error: 'no-such-ticket' };
 
   const { subagents } = services(ctx);
@@ -179,23 +205,131 @@ export async function handoverTicket(ctx, world, { ticketId, target, note, works
   if (!match.agent) return match;
   const agent = match.agent;
   const from = ticket.assignedTo ?? ticket.childId;
-  if (agent.id === from) return { ok: false, error: 'already-owns' };
-  if (['done', 'aborted'].includes(ticket.status)) return { ok: false, error: 'closed-ticket' };
+  if (agent.id === from && ticket.status !== 'returned') return { ok: false, error: 'already-owns' };
+  if (isClosedTicket(ticket)) return { ok: false, error: 'closed-ticket' };
+  if (ticket.status === 'review') return { ok: false, error: 'awaiting-review' };
+  if (reviewing.has(ticket)) return { ok: false, error: 'review-pending' };
   if (transferring.has(ticket)) return { ok: false, error: 'handover-pending' };
   const sender = senderFor(ctx, world, agent);
   if (!sender) return { ok: false, error: 'no-sender' };
-  const body = [`这张工单移交给你：${ticket.id} · ${ticket.title}`, ticket.spec, String(note ?? '').trim()].filter(Boolean).join('\n\n');
-  transferring.add(ticket);
+  const targetId = String(agent.id);
+  const receipt = randomBytes(8).toString('hex');
+  const pending = { targetId, receipt };
+  const body = [
+    '这张工单移交给你：' + ticket.id + ' · ' + ticket.title,
+    ticket.spec, ticket.status === 'returned' && ticket.reviewReason ? '验收退回原因：' + ticket.reviewReason : '', String(note ?? '').trim(),
+    '完成并交付后，先汇报结论。实际产物可报告 HTTPS 链接，或单独一行写 文件：`路径` / Commit：`哈希`。\n' +
+    '把以下回执单独放在最后一行（未完成时不要发送）：\n' +
+      '[napoli:complete:' + ticket.id + ':' + receipt + ']',
+  ].filter(Boolean).join('\n\n');
+  transferring.set(ticket, pending);
   try {
     await subagents.sendMessage(sender, agent.id, TEXT(body), { signal: AbortSignal.timeout(30000) });
-    ticket.assignedTo = String(agent.id);
+    if (isClosedTicket(ticket) || ticket.status === 'review') return { ok: false, error: 'closed-during-handover' };
+    ticket.assignedTo = targetId;
     ticket.handoverFrom = from;
     ticket.handoverAt = Date.now();
-    world.live?.onChange?.();
-    return { ok: true, ticketId: ticket.id, from, targetId: String(agent.id) };
+    ticket.handoverReceipt = receipt;
+    ticket.status = 'working';
+    delete ticket.note;
+    delete ticket.endedAt;
+    ticketEvent(world, ticket, {
+      from, to: targetId, action: 'handover', at: ticket.handoverAt,
+      text: '工单 ' + ticket.id + ' 已移交给 ' + (world.live?.agents?.[targetId]?.name || targetId),
+    });
+    if (pending.ack) submitTicket(world, ticket, targetId, pending.ack.summary);
+    else world.live?.onChange?.();
+    return { ok: true, ticketId: ticket.id, from, targetId };
   } catch (error) {
     return { ok: false, error: `handover-failed: ${error?.message ?? error}` };
   } finally {
     transferring.delete(ticket);
+  }
+}
+
+/** User decisions are scoped and versioned; a stale panel cannot approve a newer delivery. */
+export async function reviewTicket(ctx, world, { ticketId, decision, reason, reviewVersion, workspace = world.live?.workspace } = {}) {
+  const ticket = typeof ticketId === 'string' && /^T\d+$/.test(ticketId) ? world.tickets?.[ticketId] : undefined;
+  const cwd = ticket && ticketWorkspace(world, ticket);
+  if (!ticket || (workspace && !inWorkspace(cwd, workspace))) return { ok: false, error: 'no-such-ticket' };
+  if (ticket.status !== 'review' || typeof reviewVersion !== 'string' || ticket.reviewVersion !== reviewVersion) {
+    return { ok: false, error: 'stale-review' };
+  }
+  if (reviewing.has(ticket) || transferring.has(ticket)) return { ok: false, error: 'review-pending' };
+  if (decision === 'approve') {
+    const at = Date.now();
+    ticket.status = 'done';
+    ticket.endedAt = at;
+    ticket.result = 'approved';
+    delete ticket.reviewVersion;
+    delete ticket.note;
+    ticketEvent(world, ticket, { from: 'user', to: ticket.delivery?.sessionId, action: 'approve', at,
+      text: '用户已验收工单 ' + ticket.id });
+    world.live?.onChange?.();
+    return { ok: true, status: ticket.status, ticketId };
+  }
+  if (decision !== 'return') return { ok: false, error: 'invalid-review-decision' };
+  if (typeof reason !== 'string' || !reason.trim() || reason.trim().length > 600) {
+    return { ok: false, error: 'invalid-review-reason' };
+  }
+
+  const note = reason.trim();
+  const ownerId = String(ticket.assignedTo ?? ticket.childId ?? '');
+  const owner = world.live?.agents?.[ownerId];
+  const waitForOwner = cause => {
+    ticket.status = 'returned';
+    ticket.progress = 0;
+    ticket.result = 'returned';
+    ticket.reviewReason = note;
+    ticket.note = cause;
+    delete ticket.reviewVersion;
+    delete ticket.handoverReceipt;
+    ticketEvent(world, ticket, { from: 'user', to: ownerId, action: 'return', note,
+      text: '用户已退回工单 ' + ticket.id + '，等待重新移交' });
+    world.live?.onChange?.();
+    return { ok: true, status: ticket.status, ticketId, dispatched: false };
+  };
+  const { subagents, agents } = services(ctx);
+  if (!owner || owner.status === 'off' || !cwd || !inWorkspace(owner.cwd, cwd) || !subagents?.sendMessage) {
+    return waitForOwner('已退回，当前接手人不在可投递范围。请将工单移交给在岗成员。');
+  }
+  let target = owner;
+  try { target = agents?.get?.(ownerId) ?? owner; } catch { /* use last verified roster entry */ }
+  const sender = senderFor(ctx, world, target);
+  if (!sender) return waitForOwner('已退回，但没有可代发的在岗会话。请将工单移交给在岗成员。');
+
+  const receipt = randomBytes(8).toString('hex');
+  const pending = { targetId: ownerId, receipt };
+  const body = [
+    '验收退回工单：' + ticket.id + ' · ' + ticket.title, ticket.spec,
+    '退回原因：' + note,
+    '完成返工后先汇报结论，实际产物可写 HTTPS 链接、文件：`路径` 或 Commit：`哈希`。\n' +
+    '把这条回执单独放在最后一行（未完成时不要发送）：\n' +
+      '[napoli:complete:' + ticket.id + ':' + receipt + ']',
+  ].filter(Boolean).join('\n\n');
+  reviewing.add(ticket);
+  transferring.set(ticket, pending);
+  try {
+    await subagents.sendMessage(sender, ownerId, TEXT(body), { signal: AbortSignal.timeout(30000) });
+    if (world.tickets?.[ticketId] !== ticket) return { ok: false, error: 'stale-review' };
+    ticket.assignedTo = ownerId; // A revision requires its own receipt even if the original owner stays.
+    ticket.handoverReceipt = receipt;
+    ticket.status = 'working';
+    ticket.progress = 0;
+    ticket.result = 'reworking';
+    ticket.reviewReason = note;
+    delete ticket.reviewVersion;
+    delete ticket.note;
+    ticketEvent(world, ticket, { from: 'user', to: ownerId, action: 'return', note,
+      text: '用户已退回工单 ' + ticket.id + '，已通知接手人返工' });
+    if (pending.ack) submitTicket(world, ticket, ownerId, pending.ack.summary);
+    else world.live?.onChange?.();
+    return { ok: true, status: ticket.status, ticketId, dispatched: true };
+  } catch {
+    if (world.tickets?.[ticketId] !== ticket) return { ok: false, error: 'stale-review' };
+    return waitForOwner('已退回，但未能确认返工通知送达。请核对原会话，或移交给在岗成员。');
+  } finally {
+    transferring.delete(ticket);
+    reviewing.delete(ticket);
   }
 }

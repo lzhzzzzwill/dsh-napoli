@@ -15,6 +15,8 @@ import { shortId, textOf, isPlaceholder, describe, shortTitle, cleanPrompt } fro
 import { verbOf, NOTABLE } from './verbs.js';
 import { liveOf, bindRosterContext } from './roster.js';
 import { ticketFor, openRealTicket, seatOf, seatMemory, rememberSeat, bindSeat, serializeWork, hydrateWork } from './work.js';
+import { acceptHandoverReceipt, isExecutingTicket, isTransferredTicket } from './talk.js';
+import { submitTicket, ticketEvent } from './review.js';
 import { TEAM, inferTeam } from '../core/team.js';
 import { DISPATCH_ROLES } from '../core/roles.js';
 
@@ -70,6 +72,34 @@ export function mountBridge(ctx, world, { onChange } = {}) {
     return live.agents[info.id];
   };
 
+  // 当前回合明确交付的是移交单，不把同会话的其他工单一并结单。
+  const receiptTurns = new Set();
+  const currentOriginalTicket = id => {
+    const ticket = world.tickets[ticketFor(world, id) ?? ''];
+    return isExecutingTicket(ticket) && !isTransferredTicket(ticket) ? ticket : undefined;
+  };
+
+  const markUnsettledTransfers = (id, note) => {
+    let dirty = false;
+    for (const ticket of Object.values(world.tickets ?? {})) {
+      if (ticket.assignedTo === id && isExecutingTicket(ticket)) {
+        ticket.status = 'idle';
+        ticket.note = note;
+        dirty = true;
+      }
+    }
+    if (dirty) changed();
+  };
+
+  const assistantText = message => {
+    if (typeof message === 'string') return message;
+    if (typeof message?.text === 'string') return message.text;
+    const blocks = Array.isArray(message) ? message : message?.content;
+    return Array.isArray(blocks)
+      ? blocks.filter(block => block?.type === 'text' && typeof block.text === 'string').map(block => block.text).join('\n')
+      : '';
+  };
+
   const forget = (agent) => {
     const id = String(agent?.id ?? '');
     const entry = live.agents[id];
@@ -100,7 +130,7 @@ export function mountBridge(ctx, world, { onChange } = {}) {
     if (isPlaceholder(staff.name)) {
       const prompt = firstPromptOf(ctx, staff.id);
       if (prompt) staff.name = shortTitle(prompt).slice(0, 16);
-      const ticket = world.tickets[ticketFor(world, staff.id) ?? ''];
+      const ticket = currentOriginalTicket(staff.id);
       if (ticket && (!ticket.title || ticket.title === '子智能体任务') && prompt) {
         ticket.title = shortTitle(prompt);
         ticket.spec = prompt;
@@ -112,8 +142,10 @@ export function mountBridge(ctx, world, { onChange } = {}) {
 
   listen('agent/disposed', ({ agent } = {}) => {
     const staff = forget(agent);
-    const orphan = world.tickets[ticketFor(world, String(agent?.id ?? '')) ?? ''];
-    if (orphan && orphan.status !== 'done') {
+    const id = String(agent?.id ?? '');
+    const orphan = currentOriginalTicket(id);
+    markUnsettledTransfers(id, '接手人已下线，尚未收到这张工单的结单回执');
+    if (orphan) {
       // 只是 agent 下线了，不等于任务失败：标成 idle，并写明原因
       orphan.status = 'idle';
       orphan.note = '这个 agent 已经下线，任务是否完成未知';
@@ -180,7 +212,7 @@ export function mountBridge(ctx, world, { onChange } = {}) {
   listen('subagent/end', (info = {}) => {
     const child = String(info.id ?? info.childSessionId ?? '');
     const staff = live.agents[child];
-    const ticket = world.tickets[ticketFor(world, child) ?? ''];
+    const ticket = currentOriginalTicket(child);
     if (staff) {
       staff.activationActive = false;
       staff.status = 'idle';
@@ -189,31 +221,38 @@ export function mountBridge(ctx, world, { onChange } = {}) {
       staff.activeCalls?.clear();
     }
     // 子 agent 可能已经下线（agent/disposed 先到），此时名册里没人，但工单必须收
-    if (ticket && ticket.status !== 'done') {
-      if (ticket.role) {
-        // 结论也记一句：下次同岗位派活时，子 agent 能知道"上次那件事最后怎么收的"
-        const summary = textOf({ content: info.lastAssistantMessage ?? [] }, 160);
-        rememberSeat(world, ticket.role, {
-          title: ticket.title,
-          result: String(info.stopReason ?? 'completed'),
-          ...(summary ? { summary } : {}),
-          at: Date.now(),
-        });
-      }
-      ticket.status = 'done';
-      ticket.progress = 100;
-      ticket.endedAt = Date.now();
-      ticket.result = String(info.stopReason ?? 'completed');
-      // 之前"agent 下线、状态未知"的推测已经被结局覆盖，删掉，别自相矛盾
-      delete ticket.note;
+    const endHasReceipt = String(info.stopReason ?? 'completed') === 'completed' &&
+      acceptHandoverReceipt(world, child, assistantText(info.lastAssistantMessage));
+    const hasReceipt = receiptTurns.delete(child) || endHasReceipt;
+    markUnsettledTransfers(child, '接手会话已结束，尚未收到这张工单的结单回执');
+    if (ticket && hasReceipt) {
+      ticket.status = 'idle';
+      ticket.note = '本回合交回了另一张工单，这张工单的结果尚未确认';
       changed();
     }
-    emit(world, {
-      type: 'handover', from: child, to: ticket?.parentSessionId || staff?.parent,
-      cwd: staff?.cwd,
-      ticketId: ticket?.id,
-      text: `${staff?.name ?? '子智能体'} 把结果交回来了（${info.stopReason ?? 'completed'}）`,
-    });
+    if (ticket && !hasReceipt) {
+      const reportedStop = info.stopReason ?? info.status;
+      const stopReason = typeof reportedStop === 'string' ? reportedStop : '';
+      const body = assistantText(info.lastAssistantMessage);
+      if (stopReason === 'completed') {
+        submitTicket(world, ticket, child, body);
+      } else if (stopReason) {
+        ticket.status = 'aborted';
+        ticket.result = stopReason;
+        ticket.endedAt = Date.now();
+        ticket.note = '执行未成功结束，未提交验收';
+        ticketEvent(world, ticket, {
+          from: child, to: ticket.parentSessionId, action: 'abort',
+          at: ticket.endedAt, note: stopReason,
+          text: '工单 ' + ticket.id + ' 执行中断，未提交验收',
+        });
+        changed();
+      } else {
+        ticket.status = 'idle';
+        ticket.note = '宿主未报告执行结果，暂不提交验收';
+        changed();
+      }
+    }
   });
 
   // 有人给某个智能体发了消息 = 递便签
@@ -230,10 +269,16 @@ export function mountBridge(ctx, world, { onChange } = {}) {
   // 动作层：每次工具调用都改一次"他现在在干什么"
   listen('session/event', (session, event) => {
     const id = String(session?.id ?? '');
+    if (!id || !event || typeof event !== 'object') return;
+    if (event.type === 'turn/start') receiptTurns.delete(id);
+    if (event.type === 'assistant/message' &&
+      acceptHandoverReceipt(world, id, assistantText(event.data?.message ?? event.data))) {
+      receiptTurns.add(id);
+    }
     const staff = live.agents[id];
-    if (!staff || !event || typeof event !== 'object') return;
+    if (!staff) return;
 
-    const ticket = world.tickets[ticketFor(world, id) ?? ''];
+    const ticket = currentOriginalTicket(id);
 
     // 子会话的第一条用户消息 = 派给它的活：用它替换占位名和占位标题
     if (event.type === 'user/message') {

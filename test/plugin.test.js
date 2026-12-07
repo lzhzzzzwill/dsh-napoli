@@ -253,7 +253,7 @@ test('工位灯跟踪并行调用，交接使用真实父子会话，岗位与�
   event('turn/end', {});
   assert.equal(await active(), false);
   fire('subagent/start', { childSessionId: 'kid', parentSessionId: 'lead', name: 'reviewer' });
-  fire('subagent/end', { childSessionId: 'kid' });
+  fire('subagent/end', { childSessionId: 'kid', stopReason: 'completed' });
   const transfers = (await state()).events.filter(e => e.type === 'handover');
   assert.deepEqual(transfers.map(e => [e.from, e.to]), [['lead', 'kid'], ['kid', 'lead']]);
   assert.ok(transfers.every(e => e.at > 0));
@@ -372,13 +372,23 @@ test('派活 = 真工单：子智能体生命周期驱动工单状态', async ()
   assert.equal(t.lastAction, 'grep');
   assert.equal(t.status, 'idle');
 
-  // 交回结果：工单完成
+  // 交回结果：工单等待用户验收
   fire('subagent/end', { childSessionId: 'kid1', status: 'completed' });
   ({ json } = await callRoute(state));
   t = json.tickets[0];
-  assert.equal(t.status, 'done');
+  assert.equal(t.status, 'review');
   assert.equal(t.progress, 100);
-  assert.ok(t.endedAt >= t.startedAt);
+  assert.ok(t.delivery.submittedAt >= t.startedAt);
+  assert.equal(t.endedAt, null);
+  const act = routes.get('/api/dsh-napoli/act');
+  const approve = version => callRoute(act, {
+    method: 'POST', body: { kind: 'review', ticketId: t.id, decision: 'approve', reviewVersion: version, workspace: '/w/proj' },
+  });
+  assert.equal((await approve('old-version')).status, 409);
+  const accepted = await approve(t.reviewVersion);
+  assert.equal(accepted.status, 200);
+  assert.equal(accepted.json.state.tickets[0].status, 'done');
+  assert.equal((await approve(t.reviewVersion)).status, 409);
 });
 
 test('/act 只保留清空操作，其余写操作仍是 410', async () => {
@@ -502,7 +512,7 @@ test('子 agent 先下线、subagent/end 后到：工单仍然要收', async () 
   fire('subagent/end', { id: 'kid-9', parentSessionId: 'root', stopReason: 'completed' });
 
   const { json } = await callRoute(state);
-  assert.equal(json.tickets[0].status, 'done', '名册里没人了也要把工单收掉');
+  assert.equal(json.tickets[0].status, 'review', '名册里没人了也要保留交付待验收');
   assert.equal(json.tickets[0].progress, 100);
 });
 
@@ -723,7 +733,7 @@ test('收工后不留「状态未知」的矛盾 note', async () => {
 
   const { json } = await callRoute(state);
   const ticket = json.tickets[0];
-  assert.equal(ticket.status, 'done');
+  assert.equal(ticket.status, 'review');
   assert.ok(!json.tickets[0].note, '结局已到，不能再留着"状态未知"');
 });
 
@@ -855,7 +865,7 @@ test('岗位记忆：上一次的活会带进下一次同岗位的 prompt', asyn
   assert.equal(prompts.length, 2);
   assert.ok(!prompts[0].includes('最近做过'), '第一次没有记忆');
   assert.ok(prompts[1].includes('验收登录页'), '第二次带上了上一次的活');
-  assert.ok(prompts[1].includes('completed'), '连结果也带上');
+  assert.ok(prompts[1].includes('submitted'), '连交付状态也带上');
   assert.match(prompts[1], /验收支付页$/, '新任务在最后');
   const { json } = await callRoute(routes.get('/api/dsh-napoli/state'));
   const previous = json.live.seats.find(s => s.role === 'tester');

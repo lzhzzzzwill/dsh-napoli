@@ -325,7 +325,11 @@ test('人物与头像按宿主实际提供的 PNG 取帧，兼容无版本信息
   t.after(() => { if (originalImage) globalThis.Image = originalImage; else delete globalThis.Image; });
   (await loadClient()).factory(() => React).apply({ slots: {
     inject: (_key, fn) => fn(),
-    register: (slot, component) => { if (slot.name === 'main') component({ initialSnap: snap }); },
+    register: (slot, component) => {
+      if (slot.name !== 'main') return;
+      const root = component({ initialSnap: snap });
+      if (typeof root?.type === 'function') root.type(root.props);
+    },
   } });
   const actor = () => findAll(floor, 'npl-figure')[0];
   function check(file, columns, rows, firstFrame) {
@@ -450,4 +454,117 @@ test('角色档案按会话列在做工单、按岗位合并最近三条记忆',
   card = profile();
   assert.match(card, /当前无岗位会话.*重试通过/);
   assert.doesNotMatch(card, /登录验收|T016/);
+});
+
+test('待处理区渲染真实信号，并跳到当前工单或独立会话', async () => {
+  const snap = await realSnapshot();
+  snap.live.agents = [
+    { id: 'asker', name: '请示岗', status: 'running', tool: 'ask_user', deviceActive: true },
+    { id: 'blocked', name: '暂停岗', status: 'blocked' },
+    { id: 'reviewer', name: '交付岗', status: 'idle' },
+  ];
+  snap.tickets = [
+    { id: 'T101', owner: 'reviewer', status: 'review', title: '评审就绪', reviewVersion: 'v1' },
+    { id: 'T102', owner: 'asker', status: 'working', title: '等待确认' },
+    { id: 'T103', owner: 'absent', status: 'returned', title: '等待改派' },
+  ];
+  const React = miniReact();
+  const records = [];
+  let summaryFocused = false;
+  const ticket = {
+    open:false, getAttribute:() => 'T102', closest:() => null,
+    scrollIntoView: () => records.push('scroll'),
+    querySelector: () => ({ focus: () => { summaryFocused = true; } }),
+  };
+  const ref = React.useRef;
+  let rootUsed = false;
+  React.useRef = value => {
+    if (!rootUsed) {
+      rootUsed = true;
+      return { current: { querySelectorAll: s => s === 'details[data-ticket-id]' ? [ticket] : [] } };
+    }
+    return ref(value);
+  };
+  let panel;
+  (await loadClient()).factory(() => React).apply({ slots: {
+    inject: (_key, fn) => fn(), register(slot, fn) { if (slot.name === 'main') panel = fn; },
+  } });
+  const tree = panel({ initialSnap:snap });
+  const queue = findAll(tree, 'npl-attention')[0];
+  const rendered = renderToText(queue);
+  for (const text of ['等你回复', '待验收', '卡住', '待重新分派']) assert.match(rendered, new RegExp(text));
+  const button = findAll(queue, 'npl-btn').find(el => renderToText(el).includes('等待确认'));
+  button.props.onClick();
+  assert.ok(ticket.open && summaryFocused);
+  assert.deepEqual(records, ['scroll']);
+});
+
+test('验收按钮提交当前版本，交付会话和项目内文件走宿主入口', async t => {
+  const snap = await realSnapshot();
+  snap.live.scope = '/projects/napoli';
+  snap.tickets = [{ id:'T002', cwd:'/projects/napoli', owner:'session-1', title:'任务', status:'review', reviewVersion:'fresh-token',
+    delivery:{ summary:'可验收的交付', sessionId:'session-2', artifacts:[
+      { label:'报告', path:'/projects/napoli/docs/a #.md' },
+      { label:'变更', url:'https://example.org/commit/abcdef1' },
+      { label:'BAD_JS', url:'javascript:alert(1)' },
+      { label:'BAD_PATH', path:'/projects/napoli/../secrets.txt' },
+    ] },
+    history:[{action:'submit',from:'session-2',at:10}],
+  }];
+  const React = miniReact();
+  let panel;
+  const navigation = [];
+  const api = {
+    uiWorkspace: { openSession: id => navigation.push(['session', id]) },
+    sidebarRight: { openResourceIn: (id,url) => navigation.push(['file',id,url]) },
+  };
+  (await loadClient()).factory(() => React).apply({ get: key => api[key], slots:{
+    inject: (_key, fn) => fn(), register(slot,fn) { if(slot.name === 'main') panel=fn; },
+  } });
+  const tree = panel({initialSnap:snap});
+  const row = findAll(tree,'npl-ticket')[0];
+  const text = renderToText(row);
+  assert.match(text,/可验收的交付/);
+  assert.match(text,/工单时间线/);
+  assert.doesNotMatch(text,/BAD_JS|BAD_PATH/);
+  const buttons = findAll(row,'npl-btn');
+  const byText = text => buttons.find(el => renderToText(el).includes(text));
+  assert.equal(byText('退回补做').props.disabled,true);
+  await byText('打开交付会话').props.onClick();
+  await byText('打开文件').props.onClick();
+  assert.deepEqual(navigation,[['session','session-2'],['session','session-2'],
+    ['file','session-2','dsh-resource://file/session/session-2//projects/napoli/docs/a%20%23.md']]);
+  const requests = [];
+  const oldFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = oldFetch; });
+  globalThis.fetch = async (url,opts) => { requests.push([url,JSON.parse(opts.body)]);return {ok:true,json:async()=>({ok:true})}; };
+  await byText('确认完成').props.onClick();
+  assert.deepEqual(requests,[['/api/dsh-napoli/act',{kind:'review',ticketId:'T002',decision:'approve',reason:'',
+    reviewVersion:'fresh-token',workspace:'/projects/napoli'}]]);
+});
+
+test('点开的详情卡有关闭按钮，不用再靠点名字关掉', async () => {
+  const spec = await loadClient();
+  const React = miniReact();
+  let Panel;
+  spec.factory(() => React).apply({ slots: {
+    inject: (_key, fn) => fn(),
+    register: (slot, component) => { if (slot.name === 'main') Panel = component; },
+  } });
+  const snap = await realSnapshot();
+  snap.live.agents = [{ id: 'a1', name: '朱莉娅', station: 'S5', role: 'qa', status: 'running' }];
+  snap.live.aisle = [];
+
+  const tree = React.createElement(Panel, { initialSnap: snap, previewVisits: { current: new Map() } });
+  const closes = findAll(tree, 'npl-inspector-close');
+  assert.equal(closes.length, 1, '每个工位详情卡都有一个关闭按钮');
+  assert.equal(closes[0].type, 'button');
+  assert.equal(closes[0].props['aria-label'], '关闭详情');
+  assert.equal(renderToText(closes[0]), '×');
+
+  // 点的还是关闭按钮，不能穿透到 summary 上变成“再开一次”
+  let prevented = false;
+  let stopped = false;
+  closes[0].props.onClick({ preventDefault: () => { prevented = true; }, stopPropagation: () => { stopped = true; } });
+  assert.ok(prevented && stopped, '关闭按钮拦住默认行为与冒泡');
 });
