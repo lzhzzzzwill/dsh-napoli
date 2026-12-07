@@ -1551,11 +1551,45 @@ window.__ModuleLoader__.load({
       walkFigure,
       inject: ['slots'],
       apply(ctx) {
+        /**
+         * 取宿主服务：只走 ctx.get()，绝不用 ctx.xxx 直接属性访问。
+         * 未注入的服务在 Cordis 里直接读属性会抛（不是返回 undefined），
+         * 那会让整个面板条目变成空白 —— 之前就是踩了这个。
+         */
+        const service = (name) => {
+          try {
+            return ctx.get?.(name) ?? undefined;
+          } catch {
+            return undefined;
+          }
+        };
+
+        /** 渲染兜底：出错时把错误显示在面板里，而不是整块空白（也便于用户回报）。 */
+        // 没有 React.Component（测试用的极简 React 替身）时不做边界，直接渲染子节点，
+        // 否则多包一层元素会改变组件树的形状。
+        const Boundary = React.Component
+          ? class PanelBoundary extends React.Component {
+              constructor(props) { super(props); this.state = { error: null }; }
+              static getDerivedStateFromError(error) { return { error }; }
+              componentDidCatch(error) {
+                try { globalThis.console?.error?.('[dsh-napoli] 面板渲染出错', error); } catch {}
+              }
+              render() {
+                if (this.state.error) {
+                  return h('div', { className: 'npl-err', style: { padding: '16px 20px', font: '13px/1.6 system-ui', whiteSpace: 'pre-wrap' } },
+                    '事务所渲染出错：\n' + String(this.state.error?.stack ?? this.state.error?.message ?? this.state.error),
+                    '\n\n把这段发给我就能定位。');
+                }
+                return this.props.children;
+              }
+            }
+          : null;
+
         function HostedOfficePanel(props) {
           // Use the host's own public UI services where present; bare preview and older hosts still work.
-          const workspace = ctx.get?.('uiWorkspace') ?? ctx.uiWorkspace;
-          const sidebar = ctx.get?.('sidebarRight') ?? ctx.sidebarRight;
-          const remoteSession = (ctx.get?.('remote') ?? ctx.remote)?.session;
+          const workspace = service('uiWorkspace');
+          const sidebar = service('sidebarRight');
+          const remoteSession = service('remote')?.session;
           const onPromptSession = typeof remoteSession?.prompt === 'function' ? async (sessionId, text) => {
             const result = await remoteSession.prompt({
               requestId: globalThis.crypto.randomUUID(), sessionId, mode: 'queue',
@@ -1578,7 +1612,8 @@ window.__ModuleLoader__.load({
             await workspace.openSession(id);
             return sidebar.openResource(address);
           } : null;
-          return h(OfficePanel, { ...props, onOpenSession, onOpenFile, onPromptSession });
+          const body = h(OfficePanel, { ...props, onOpenSession, onOpenFile, onPromptSession });
+          return Boundary ? h(Boundary, null, body) : body;
         }
         ctx.slots.inject('sidebar.panellist', () =>
           ctx.slots.register(
