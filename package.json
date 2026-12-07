@@ -1,10 +1,16 @@
 {
   "name": "dsh-napoli",
   "version": "0.2.0",
+  "description": "DeepSeek Harness 像素办公室插件，在侧边栏查看智能体动作、派发任务和追踪工单",
+  "license": "MIT",
+  "author": "lzhzzzzwill",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lzhzzzzwill/dsh-napoli.git"
+  },
   "engines": {
     "dsh": "^0.2.3-alpha.2"
   },
-  "description": "DeepSeek Harness 像素办公室插件，在侧边栏查看智能体动作、派发任务和追踪工单",
   "type": "module",
   "main": "src/index.js",
   "exports": {
@@ -40,7 +46,6 @@
     "napoli",
     "office"
   ],
-  "license": "MIT",
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
