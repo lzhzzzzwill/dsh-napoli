@@ -2,15 +2,32 @@
 
 [<kbd>中文</kbd>](./README.zh-CN.md)
 
-A DeepSeek Harness (DSH) plugin that puts live agents in a pixel-art office overlooking the Bay of Naples. Eight desks, each with a resident: the desk shows who is working on what, who is waiting for your reply, and where a ticket went after a handoff.
+![version](https://img.shields.io/badge/version-0.3.0-blue)
+![license](https://img.shields.io/badge/license-MIT-green)
+![dsh](https://img.shields.io/badge/dsh-%5E0.2.3--alpha.2-orange)
+![tests](https://img.shields.io/badge/tests-71%20passing-brightgreen)
 
-Version 0.3.0 · MIT · requires DSH `^0.2.3-alpha.2` · 71 tests
+A DeepSeek Harness (DSH) plugin that puts live agents in a pixel-art office overlooking the Bay of Naples. Eight desks, each with a resident. The panel shows who is working on what, who is waiting for your reply, and where a ticket went after a handoff — and the same screen dispatches new work, messages a colleague, interrupts a task, or moves a ticket to someone else.
 
 ![The pixel office with eight desks, the skill library, and a per-agent expense ledger](docs/preview.png)
 
+## What you get
+
+| | |
+| --- | --- |
+| **Live floor** | Real DSH sessions, drawn at their desks. Working agents type, read, run commands or wait for a reply; idle agents drift to the pantry and meeting room on their own. Workspace selector follows the active project, locks one project, or shows everything. |
+| **Residents, not session names** | Each desk shows a fixed person (阿米娜 at S0, 朱莉娅 at S5). A new task opens a new session under the same person, and that person's recent tickets and outcomes are carried into the new prompt. |
+| **Dispatch** | One field plus an optional role: starts a real subagent, opens a ticket, and puts the person to work. |
+| **Talk** | Message a running agent, interrupt it, or hand its ticket to someone else. A handoff keeps the original session on the ticket. |
+| **Skills** | The skill cabinet shows the DSH catalog for the selected workspace — source, description, invocation permissions, and the last completed load observed at runtime. Product operations (S6) doubles as the librarian. |
+| **Money** | A ledger totals the selected scope, then breaks the same numbers down per agent: amount, priced calls, and context occupancy on one line each. |
+| **Context** | Every live session expands to parent agent, window occupancy, composition estimate, cumulative tokens, and the last eight recorded prompt sizes. |
+
+![A detail card: session, current tool, tickets, role memory, with the per-agent ledger beside it](docs/detail.png)
+
 ## Run the local preview
 
-With Node.js and npm installed, run the commands below. The preview uses sample sessions, tickets, and expenses. Click a character to inspect their work, switch workspaces, or use the wheel and drag gestures to explore the floor.
+With Node.js and npm installed:
 
 ```sh
 git clone https://github.com/lzhzzzzwill/dsh-napoli.git
@@ -30,15 +47,16 @@ dsh plugin --profile desktop add "dsh-napoli@link:$PWD"
 
 Once the package is on npm, `dsh plugin add dsh-napoli` installs the released version instead. In either case, enable or reload the plugin in that profile, refresh the panel, and open **事务所** in the sidebar. You can also ask your agent to “show me the office.” Dispatching work requires the host’s subagent service and a session that can initiate a task.
 
-## Working in the office
+## How it maps to DSH
 
-- **Inspect work.** Select a character for their session, current tool, tickets, and role memory. Close the card with its **×**, `Esc`, or a click anywhere outside it. Agents who are working or waiting for a reply stay on the floor; between tasks they read or sip coffee at their desks, take a break in the pantry, or visit the meeting room. Agents with no work at all walk between those rooms on their own.
-- **Residents, not session names.** A desk shows a fixed person — 阿米娜 at S0, 朱莉娅 at S5 — while the real subagent session name sits in the detail card. Dispatching the same role again gives work to a new session but keeps the person, and carries their recent tickets and outcomes into the new prompt.
-- **Browse skills.** Select the librarian or the cabinet beside engineering to see the DSH skill catalog for the selected workspace: source, description, invocation permissions, and the last completed load observed at runtime. The cabinet lights up when a skill load completes. Skills have no desk of their own — product operations (S6) doubles as the librarian, so “audit the skill library” routes there.
-- **Delegate and hand off.** For example, select QA and ask, “Test retry after a failed login and report the reproduction steps and result.” Dispatch starts or reuses a real subagent session and opens a ticket. You can message a colleague, interrupt a task, or transfer a ticket to another active agent; the ticket keeps its original session after a handoff.
-- **Read session context by role.** The finance ledger expands to every live session with its parent agent, window occupancy, composition estimate, cumulative tokens, and the last eight recorded prompt sizes.
-- **Review model costs per agent.** The ledger totals the selected scope, then breaks the same numbers down by agent: amount, priced calls, and context occupancy on one line each, most expensive first. Small amounts keep four decimals so they do not all read ¥0.00. Unpriced third-party routes are counted separately rather than shown as ¥0.
-- **Set third-party rates.** Each entry in the plugin’s `financeRates` array takes `provider`, `model`, `input`, `cacheRead`, `output`, and an optional `cacheWrite`. Rates are in CNY per million tokens.
+| In the office | In DSH |
+| --- | --- |
+| A person at a desk | One agent session, with its `station` and role |
+| Role | `lead` / `product` / `design` / `frontend` / `backend` / `qa` / `growth` / `finance`, defined in `src/core/team.js` |
+| Ticket | One subagent run: prompt, status, tool activity, delivery, timeline |
+| Role memory | The last three tickets of that role plus their closing message, injected into the next dispatch |
+| Skill cabinet | `sessionSkillCatalog` for the selected workspace, plus `tool/call` events where the `skill` tool loaded something |
+| Ledger | Per-session token usage priced with the published CNY rate table |
 
 ## Desk map
 
@@ -50,10 +68,21 @@ Once the package is on npm, `dsh plugin add dsh-napoli` installs the released ve
 | S3 | Frontend engineer | 恩佐 | `frontend` |
 | S4 | Backend engineer | 阿琼 | `backend` |
 | S5 | QA engineer | 朱莉娅 | `qa` |
-| S6 | Product operations | 阿德约拉 | `growth` |
+| S6 | Product operations（also skill librarian） | 阿德约拉 | `growth` |
 | S7 | Finance specialist | 美咲 | `finance` |
 
 Product and design sit in the design studio, frontend, backend and QA in the engineering room, operations and finance in the operations room, and the project lead beside the meeting room. Agents beyond capacity stand in the aisle rather than disappearing. Initiating sessions with an assigned specialty use that desk; project leads and unspecified sessions prefer S0. Within a role, working agents and those waiting for input get seating priority.
+
+## Limits
+
+- **A resident is a role, not a conversation.** DSH one-shot subagent sessions cannot be prompted again after they finish, so the office cannot literally “keep talking to the same agent.” What carries over is the role's memory: recent tickets and their closing message go into the next dispatch's prompt.
+- **One world per profile.** The workspace selector filters what you see; it does not run separate offices.
+- **The panel does not invent data.** Missing context reads show as “暂无读数”, unpriced calls are listed separately instead of priced at ¥0, and a ticket left by a restart is marked unknown rather than done.
+- **Costs are estimates.** Supported DeepSeek models use the November 30, 2026 CNY price table with off-peak/peak bands; third-party routes are priced only when `financeRates` configures them. The account statement is the source of truth.
+
+## Setting third-party rates
+
+Each entry in the plugin’s `financeRates` array takes `provider`, `model`, `input`, `cacheRead`, `output`, and an optional `cacheWrite`. Rates are in CNY per million tokens.
 
 ## Documentation
 
@@ -70,11 +99,20 @@ Product and design sit in the design studio, frontend, backend and QA in the eng
 | `office_talk` | Message an agent, interrupt a task, or hand off a ticket |
 
 ```sh
-npm test
+npm test          # 71 tests, no network, no host required
 ```
 
-The host entry point is `src/index.js`; host modules live in `src/host/` (bridge, dispatch, talk, work, roster, skills, finance). The panel is `client.js` and desk roles are `src/core/team.js`. Tickets, role memory, and seats are stored locally in `data/live.json` by default. The pixel art ships with the repository; redraw it with `scripts/draw-office.py` and `scripts/draw-napoli.py` (Python + Pillow). `test/art.test.js` decodes the atlas and fails if the working poses go back to identical frames.
+| Path | What lives there |
+| --- | --- |
+| `src/index.js` | Host entry: tools, routes, persistence |
+| `src/host/` | `bridge` (events), `dispatch`, `talk`, `work` (tickets/seats/memory), `roster` (snapshot), `skills`, `finance`, `naming`, `verbs` |
+| `src/core/` | `team.js` (roles), `world.js` (state), `personas.js` |
+| `client.js` | The panel: isometric floor, figures, ledger, skill cabinet |
+| `scripts/` | `draw-office.py`, `draw-napoli.py` — the pixel art is generated, not hand-drawn |
+| `bin/preview.js` | Local preview server (real host + real client, sample data) |
+
+Tickets, role memory, and seats are stored locally in `data/live.json` by default. `test/art.test.js` decodes the sprite atlas and fails if the working poses go back to identical frames.
 
 ## License
 
-This project is licensed under the [MIT License](./LICENSE).
+MIT — see [LICENSE](./LICENSE).
