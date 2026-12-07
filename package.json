@@ -28,6 +28,7 @@
     "scripts/draw-napoli.py",
     "test",
     "client.js",
+    "CHANGELOG.md",
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
