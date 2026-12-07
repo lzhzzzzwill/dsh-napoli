@@ -1551,16 +1551,15 @@ window.__ModuleLoader__.load({
       walkFigure,
       inject: ['slots'],
       apply(ctx) {
-        /**
-         * 取宿主服务：只走 ctx.get()，绝不用 ctx.xxx 直接属性访问。
-         * 未注入的服务在 Cordis 里直接读属性会抛（不是返回 undefined），
-         * 那会让整个面板条目变成空白 —— 之前就是踩了这个。
-         */
-        const service = (name) => {
+        // Both the service lookup and properties on the host's RPC proxy can throw.
+        const optionalMethod = (service, path) => {
           try {
-            return ctx.get?.(name) ?? undefined;
+            let owner = ctx.get?.(service);
+            for (const part of path.slice(0, -1)) owner = owner?.[part];
+            const method = owner?.[path.at(-1)];
+            return typeof method === 'function' ? (...args) => Reflect.apply(method, owner, args) : null;
           } catch {
-            return undefined;
+            return null;
           }
         };
 
@@ -1576,9 +1575,9 @@ window.__ModuleLoader__.load({
               }
               render() {
                 if (this.state.error) {
-                  return h('div', { className: 'npl-err', style: { padding: '16px 20px', font: '13px/1.6 system-ui', whiteSpace: 'pre-wrap' } },
-                    '事务所渲染出错：\n' + String(this.state.error?.stack ?? this.state.error?.message ?? this.state.error),
-                    '\n\n把这段发给我就能定位。');
+                  return h('div', { role: 'alert', style: { padding: '16px 20px' } },
+                    h('p', null, '事务所加载失败。' + String(this.state.error?.message ?? this.state.error)),
+                    h('button', { type: 'button', onClick: () => this.setState({ error: null }) }, '重试'));
                 }
                 return this.props.children;
               }
@@ -1587,11 +1586,12 @@ window.__ModuleLoader__.load({
 
         function HostedOfficePanel(props) {
           // Use the host's own public UI services where present; bare preview and older hosts still work.
-          const workspace = service('uiWorkspace');
-          const sidebar = service('sidebarRight');
-          const remoteSession = service('remote')?.session;
-          const onPromptSession = typeof remoteSession?.prompt === 'function' ? async (sessionId, text) => {
-            const result = await remoteSession.prompt({
+          const onOpenSession = optionalMethod('uiWorkspace', ['openSession']);
+          const openResourceIn = optionalMethod('sidebarRight', ['openResourceIn']);
+          const openResource = optionalMethod('sidebarRight', ['openResource']);
+          const prompt = optionalMethod('remote', ['session', 'prompt']);
+          const onPromptSession = prompt ? async (sessionId, text) => {
+            const result = await prompt({
               requestId: globalThis.crypto.randomUUID(), sessionId, mode: 'queue',
               content: [{ type: 'text', text }],
               clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -1600,20 +1600,15 @@ window.__ModuleLoader__.load({
               throw new Error(result?.error?.message || 'DSH 未确认接收消息，请在原会话核对。');
             }
           } : null;
-          const canOpenSession = typeof workspace?.openSession === 'function';
-          const canOpenFile = typeof sidebar?.openResourceIn === 'function' || (canOpenSession && typeof sidebar?.openResource === 'function');
-          const onOpenSession = canOpenSession ? id => workspace.openSession(id) : null;
-          const onOpenFile = canOpenFile ? async (id, path) => {
+          const onOpenFile = openResourceIn || (onOpenSession && openResource) ? async (id, path) => {
             const address = 'dsh-resource://file/session/' + encodeURIComponent(id) + '/' + path.split('/').map(encodeURIComponent).join('/');
-            if (typeof sidebar.openResourceIn === 'function') {
-              if (canOpenSession) await workspace.openSession(id);
-              return sidebar.openResourceIn(id, address);
-            }
-            await workspace.openSession(id);
-            return sidebar.openResource(address);
+            if (onOpenSession) await onOpenSession(id);
+            return openResourceIn ? openResourceIn(id, address) : openResource(address);
           } : null;
-          const body = h(OfficePanel, { ...props, onOpenSession, onOpenFile, onPromptSession });
-          return Boundary ? h(Boundary, null, body) : body;
+          return h(OfficePanel, { ...props, onOpenSession, onOpenFile, onPromptSession });
+        }
+        function OfficeSlot(props) {
+          return Boundary ? h(Boundary, null, h(HostedOfficePanel, props)) : HostedOfficePanel(props);
         }
         ctx.slots.inject('sidebar.panellist', () =>
           ctx.slots.register(
@@ -1627,7 +1622,7 @@ window.__ModuleLoader__.load({
           ),
         );
         ctx.slots.inject('main', () =>
-          ctx.slots.register({ name: 'main', key: 'dsh-napoli' }, HostedOfficePanel),
+          ctx.slots.register({ name: 'main', key: 'dsh-napoli' }, OfficeSlot),
         );
       },
     };

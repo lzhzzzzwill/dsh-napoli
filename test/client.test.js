@@ -570,6 +570,24 @@ test('验收按钮提交当前版本，交付会话和项目内文件走宿主�
     reviewVersion:'fresh-token',workspace:'/projects/napoli'}]]);
 });
 
+test('宿主可选服务和 RPC 端点的 getter 抛错时，事务所仍能渲染', async () => {
+  const spec = await loadClient();
+  const React = miniReact();
+  let panel;
+  const restricted = key => { throw new Error('missing inject: ' + key); };
+  spec.factory(() => React).apply({
+    get(name) {
+      if (name === 'remote') return { get session() { return restricted('remote.session'); } };
+      if (name === 'sidebarRight') return { get openResourceIn() { return restricted('sidebarRight.openResourceIn'); } };
+      return restricted(name);
+    },
+    slots: { inject: (_key, fn) => fn(), register(slot, fn) { if (slot.name === 'main') panel = fn; } },
+  });
+  const tree = panel({ initialSnap: await realSnapshot() });
+  assert.match(renderToText(tree), /办公室平面图/);
+  assert.match(renderToText(tree), /文件筐/);
+});
+
 test('递话向主会话提交原生排队消息，向子会话递便签，失败时保留草稿', async t => {
   const snap = await realSnapshot();
   snap.live.agents = [
