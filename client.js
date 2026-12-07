@@ -19,6 +19,7 @@ window.__ModuleLoader__.load({
 
     const STATE_URL = '/api/dsh-napoli/state';
     const ACT_URL = '/api/dsh-napoli/act';
+    const SKILLS_URL = '/api/dsh-napoli/skills';
     const POLL_MS = 2000;
 
     const CSS = `
@@ -96,10 +97,10 @@ window.__ModuleLoader__.load({
       .npl-cell .npl-inspector,.npl-figure .npl-inspector{box-sizing:border-box;width:min(265px,47cqw);max-width:none;max-height:min(320px,24cqw);overflow:auto;overscroll-behavior:contain;user-select:text}
       .npl-cell[data-upper=true] .npl-inspector{bottom:auto;top:115%}
       .npl-inspector small{font-size:10px;color:#646452}
-      .npl-inspector-close{position:absolute;top:5px;right:5px;width:20px;height:20px;display:flex;align-items:center;justify-content:center;border:1px solid #c9b892;border-radius:5px;background:#fffdf6;color:#5b5342;font:600 13px/1 sans-serif;cursor:pointer;padding:0}
+      .npl-inspector-close{position:sticky;top:0;z-index:1;justify-self:end;width:24px;height:24px;margin-bottom:-26px;display:flex;align-items:center;justify-content:center;border:1px solid #c9b892;border-radius:5px;background:#fffdf6;color:#5b5342;font:600 15px/1 sans-serif;cursor:pointer;padding:0}
       .npl-inspector-close:hover{background:#f1e7cd;border-color:#a9936a}
       .npl-inspector-close:focus-visible{outline:2px solid #2864b4;outline-offset:1px}
-      .npl-figure .npl-inspector>.npl-identity{padding-right:24px}
+      .npl-inspector>.npl-inspector-close+:is(strong,.npl-identity){min-height:24px;padding-right:30px}
       .npl-context{display:flex;align-items:center;gap:6px;font-size:10px;color:#646452}
       .npl-context>i{flex:none;width:64px;height:6px;border-radius:3px;background:#00000018;overflow:hidden}
       .npl-context>i>b{display:block;height:100%;background:#337e66}
@@ -160,6 +161,23 @@ window.__ModuleLoader__.load({
       .npl-floor .npl-figure .npl-inspector{bottom:8cqw}
       .npl-floor .npl-figure[data-upper="true"] .npl-inspector{top:3.6cqw;bottom:auto}
       .npl-floor .npl-figure .npl-nameplate,.npl-floor .npl-figure .npl-action{transform:translateX(-50%)}
+      .npl-skill-person{position:absolute;z-index:4;width:5.6cqw;aspect-ratio:1;transform:translate(-50%,-94%);display:block}
+      .npl-skill-person .npl-sprite{display:grid;place-items:center;width:100%;height:100%;image-rendering:pixelated;animation:npl-frames var(--frame-dur) steps(4,jump-none) infinite}
+      .npl-skill-pin{display:flex;gap:6px;align-items:center;padding:3px 7px;border:1px solid #54767a;border-radius:3px;background:#faf0cd;color:#344e52;box-shadow:1px 2px #6a7e6b55;text-decoration:none;font-size:clamp(10px,1.2cqw,13px)}
+      .npl-skill-pin i{width:6px;height:6px;background:#8d7750}
+      .npl-skill-pin[data-recent=true] i{background:#408770;box-shadow:0 0 6px 2px #a3bf83;animation:npl-instrument 1.4s steps(3) infinite}
+      .npl-skill-catalog{margin:8px 0;color:#384e50;border:1px solid #d4c9af;border-radius:5px;background:#fdf7e8;scroll-margin-top:12px}
+      .npl-skill-catalog>summary{padding:9px 11px;cursor:pointer;color:#365e63;font-weight:650}
+      .npl-skill-content{padding:0 11px 11px}
+      .npl-skill-content>.npl-inspector-close{position:static;float:right;margin:0 0 3px 8px}
+      .npl-skill-filters{display:flex;gap:6px;flex-wrap:wrap;margin:7px 0}
+      .npl-skill-filters input{flex:1;min-width:125px}
+      .npl-skill-list{max-height:320px;overflow:auto;overscroll-behavior:contain}
+      .npl-skill-list details{border-top:1px solid #e1d5b7;padding:7px 2px;overflow-wrap:anywhere}
+      .npl-skill-list summary{cursor:pointer;color:#365e63}
+      .npl-skill-list small{margin-left:8px;color:#635a43;font-size:11px}
+      .npl-skill-list p{margin:5px 0 5px 13px}
+      @media(prefers-reduced-motion:reduce){.npl-skill-person .npl-sprite,.npl-skill-pin[data-recent=true] i{animation:none}}
       .npl-floor :is(.npl-cell,.npl-figure) .npl-inspector{transform:translateX(clamp(calc(4px - var(--anchor-x)),-50%,calc(100cqw - var(--anchor-x) - 100% - 4px)))}
       .npl-equipment{position:absolute;transform:translate(-50%,-50%);width:.62cqw;height:.34cqw;background:var(--lamp-color);box-shadow:0 0 .6cqw .2cqw var(--lamp-color);animation:npl-instrument 1.4s steps(3) infinite;pointer-events:none}
       @keyframes npl-instrument{0%,100%{opacity:.3}50%{opacity:1}}
@@ -559,6 +577,50 @@ window.__ModuleLoader__.load({
           : h('small', null, '暂无岗位记录'));
     }
 
+    function CloseDetailsButton({ label = '关闭详情' }) {
+      return h('button', { type: 'button', className: 'npl-inspector-close', 'aria-label': label,
+        title: label + '（Esc）' }, '×');
+    }
+
+    function mountInspectors(root) {
+      if (!root) return () => {};
+      const selector = 'details[data-npl-inspector]';
+      const close = (node, restoreFocus) => {
+        node.open = false;
+        if (restoreFocus) node.querySelector(':scope > summary')?.focus({ preventScroll: true });
+      };
+      const onClick = event => {
+        const target = event.target?.closest?.('.npl-inspector-close');
+        const card = target?.closest(selector);
+        if (!card) return;
+        event.preventDefault();
+        event.stopPropagation();
+        close(card, true);
+      };
+      const onKeyDown = event => {
+        if (event.key !== 'Escape' || event.defaultPrevented) return;
+        const card = event.target?.closest?.(selector + '[open]');
+        if (!card) return;
+        event.preventDefault();
+        event.stopPropagation();
+        close(card, true);
+      };
+      const onOutside = event => {
+        for (const card of root.querySelectorAll('details[data-npl-inspector="map"][open]')) {
+          if (!card.contains(event.target)) close(card, false);
+        }
+      };
+      // Delegate so the same handlers survive character updates and preview DOM replacement.
+      root.addEventListener('click', onClick);
+      root.addEventListener('keydown', onKeyDown);
+      root.ownerDocument.addEventListener('pointerdown', onOutside, true);
+      return () => {
+        root.removeEventListener('click', onClick);
+        root.removeEventListener('keydown', onKeyDown);
+        root.ownerDocument.removeEventListener('pointerdown', onOutside, true);
+      };
+    }
+
     function AgentFigure({ agent, spot, tickets, memory, inAisle, upperRow, rest, route, atlas }) {
       const workingTicket = Boolean(tickets?.length);
       const pose = rest?.pose ?? spritePose(agent, workingTicket);
@@ -573,31 +635,8 @@ window.__ModuleLoader__.load({
         if (rest && old && route && old !== route) return walkFigure(figure.current, old, route);
       }, [route, !!rest]);
       const bubble = agent.bubble && Date.now() - agent.bubble.at < 120000 ? agent.bubble.text : '';
-      /** 关掉详情：按钮、Esc、点面板外面都能关。 */
-      const closeInspector = () => {
-        const node = figure.current;
-        if (!node) return;
-        node.open = false;
-        const summary = node.querySelector('summary');
-        if (summary) summary.focus({ preventScroll: true });
-      };
-      useEffect(() => {
-        const node = figure.current;
-        if (!node) return undefined;
-        // 点卡片外面就收起：弹层"关不掉"是这里最常见的抱怨
-        const onOutside = (event) => {
-          if (node.open && !node.contains(event.target)) node.open = false;
-        };
-        const doc = node.ownerDocument;
-        doc.addEventListener('pointerdown', onOutside, true);
-        return () => doc.removeEventListener('pointerdown', onOutside, true);
-      }, []);
-      return h('details', { ref: figure, onKeyDown: (event) => {
-        if (event.key === 'Escape' && figure.current?.open) {
-          event.stopPropagation();
-          closeInspector();
-        }
-      }, className: 'npl-figure' + (inAisle ? ' npl-standing' : ''), style: spot && { ...spot, '--anchor-x': parseFloat(spot.left) + 'cqw' },
+      return h('details', { ref: figure, 'data-npl-inspector': 'map',
+        className: 'npl-figure' + (inAisle ? ' npl-standing' : ''), style: spot && { ...spot, '--anchor-x': parseFloat(spot.left) + 'cqw' },
         'data-agent-id': agent.id, 'data-route': route, 'data-rest': rest?.area,
         'data-busy': agent.status === 'running' || (workingTicket && agent.status !== 'blocked') ? 'true' : undefined,
         'data-location': location,
@@ -609,13 +648,7 @@ window.__ModuleLoader__.load({
             h('b', null, place), h('span', null, agent.name)),
           h('span', { className: 'npl-action' }, label)),
         h('div', { className: 'npl-inspector' },
-          h('button', {
-            type: 'button',
-            className: 'npl-inspector-close',
-            'aria-label': '关闭详情',
-            title: '关闭详情（Esc）',
-            onClick: (event) => { event.preventDefault(); event.stopPropagation(); closeInspector(); },
-          }, '×'),
+          h(CloseDetailsButton),
           h('div', { className: 'npl-identity' }, h(Sprite, { agent, pose: 'idle', portrait: true, atlas }), h('strong', null, agent.name)),
           h('span', null, [place, agent.roleLabel, agent.parent ? '子智能体' : '主智能体', agent.preset].filter(Boolean).join(' · ')),
           h(SessionWork, { agent, tickets, label }),
@@ -792,14 +825,115 @@ window.__ModuleLoader__.load({
         h(ContextLedger, { agents }));
     }
 
+    const librarian = { id: 'napoli-librarian', name: '技能管理员', role: 'design' };
+    const skillSources = new Map([
+      ['project-dsh', '项目 · DSH'], ['project-agents', '项目 · Agents'], ['runtime', '插件注册'],
+      ['user-dsh', '个人 · DSH'], ['user-agents', '个人 · Agents'], ['bundled', '内置'], ['custom', '自定义目录'],
+    ]);
+
+    function skillCategory(name) {
+      if (/research|literature|citation|paper|arxiv|scholar|nature|statistic/.test(name)) return '科研';
+      if (/code|git|development|test|debug|api|plugin|frontend|deploy/.test(name)) return '开发';
+      if (/office|docx|pdf|sheet|slide|calendar|lark|excel/.test(name)) return '办公';
+      return '其他';
+    }
+
+    function SkillStation({ layout, atlas, skills }) {
+      const spot = layout.skillLibrary;
+      const recent = Boolean(skills?.recentAt && Date.now() - skills.recentAt < 12000);
+      const status = skills?.status;
+      const count = status === 'ready' || status === 'partial' ? ' · ' + skills.items.length + ' 项' : '';
+      return h(React.Fragment, null,
+        h('a', { className: 'npl-skill-person', style: position(project(layout, spot.foot)),
+          href: '#npl-skills', title: librarian.name, 'aria-label': '技能管理员 · 打开技能清单' },
+          atlas && skills ? h(Sprite, { agent: librarian, pose: recent ? 'reading' : 'idle', atlas }) : null),
+        h('a', { className: 'npl-pin npl-skill-pin', style: position(project(layout, spot.pin)), href: '#npl-skills',
+          'data-recent': recent ? 'true' : undefined }, h('i', { 'aria-hidden': 'true' }), '技能库' + count));
+    }
+
+    function SkillCatalog({ skills, workspace, preview }) {
+      const items = skills?.items ?? [];
+      const issue = {
+        unavailable: '当前 DSH 未提供技能清单服务。',
+        'unknown-scope': '工作区技能可用性未知。',
+        error: '技能目录暂时读不到，会自动重试。',
+        partial: '部分来源仍未返回，下面是目前发现的技能。',
+      }[skills?.status];
+      const skillTime = new Intl.DateTimeFormat('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const availability = skill => {
+        if (skill.model === true && skill.user === true) return '模型和用户可调用';
+        if (skill.model === true) return skill.user === false ? '仅模型可调用' : '模型可调用';
+        if (skill.user === true) return skill.model === false ? '仅用户可调用' : '用户可调用';
+        if (skill.model === false && skill.user === false) return '当前禁止调用';
+        return '调用权限未知';
+      };
+      return h('details', { id: 'npl-skills', className: 'npl-skill-catalog', 'data-npl-inspector': 'inline' },
+        h('summary', null, '技能管理员 · Skills 清单'),
+        h('div', { className: 'npl-skill-content' },
+          h(CloseDetailsButton, { label: '关闭技能清单' }),
+          h('small', null, preview ? '示例目录' : workspace ? baseName(workspace) + ' · 工作区目录' : '共享目录 · 选择工作区可查看项目技能'),
+          issue || !skills ? h('p', { role: 'status' }, issue ?? '正在读取技能目录…') : null,
+          items.length ? h(React.Fragment, null,
+            h('div', { className: 'npl-skill-filters' },
+              h('input', { type: 'search', className: 'npl-input', 'data-skill-search': '', 'aria-label': '搜索技能', placeholder: '搜索技能名称或用途' }),
+              h('select', { className: 'npl-input', 'data-skill-category': '', 'aria-label': '技能类别' },
+                [['','全部类别'],['科研','科研'],['开发','开发'],['办公','办公'],['其他','其他']].map(([key,label]) =>
+                  h('option', { key, value: key }, label)))),
+            h('div', { className: 'npl-skill-list' },
+              items.map(skill => h('details', { key: skill.name, 'data-skill-item': skillCategory(skill.name),
+                'data-skill-keywords': [skill.name, skill.description, skill.whenToUse].join(' ').toLowerCase() },
+                h('summary', null, skill.name, h('small', null, skillSources.get(skill.source) ?? (skill.source || '来源未知'))),
+                h('p', null, skill.description || '暂无用途说明'),
+                skill.whenToUse ? h('p', null, '适用场景 · ' + skill.whenToUse) : null,
+                h('p', null, [availability(skill), skill.provider, skill.dependencies?.length ? '依赖 · ' + skill.dependencies.join('、') : '依赖信息未知'].filter(Boolean).join(' · ')),
+                Number.isFinite(skill.lastUsedAt) ? h('p', null, '最近加载 · ' + skillTime.format(skill.lastUsedAt) + (skill.actor ? ' · ' + skill.actor : '')) : null))),
+            h('p', { 'data-skill-empty': '', hidden: true, role: 'status' }, '没有匹配的技能。'))
+            : skills?.status === 'ready' ? h('p', null, '当前目录没有技能。') : null));
+    }
+
+    function mountSkillLibrary(root) {
+      if (!root?.querySelector) return () => {};
+      const catalog = root.querySelector('#npl-skills');
+      if (!catalog) return () => {};
+      const search = catalog.querySelector('[data-skill-search]');
+      const category = catalog.querySelector('[data-skill-category]');
+      const filter = () => {
+        let visible = 0;
+        const query = search?.value.trim().toLowerCase() ?? '';
+        for (const item of catalog.querySelectorAll('[data-skill-item]')) {
+          item.hidden = Boolean((category?.value && item.dataset.skillItem !== category.value) || !item.dataset.skillKeywords.includes(query));
+          if (!item.hidden) visible++;
+        }
+        const empty = catalog.querySelector('[data-skill-empty]');
+        if (empty) empty.hidden = visible > 0;
+      };
+      const open = event => {
+        if (!event.target.closest?.('a[href="#npl-skills"]')) return;
+        event.preventDefault();
+        catalog.open = true;
+        catalog.scrollIntoView({ block: 'nearest' });
+        (search ?? catalog.querySelector('summary'))?.focus({ preventScroll: true });
+      };
+      root.addEventListener('click', open);
+      search?.addEventListener('input', filter);
+      category?.addEventListener('change', filter);
+      filter();
+      return () => {
+        root.removeEventListener('click', open);
+        search?.removeEventListener('input', filter);
+        category?.removeEventListener('change', filter);
+      };
+    }
+
     function Workstation({ station, art, agent, layout, job, onAssign, finance, members, workByOwner, visits, memory }) {
       const pin = project(layout, art.pin);
       const waiting = agent && ((agent.tool === 'ask_user' && agent.deviceActive !== false) || agent.status === 'blocked');
-      return h('details', { className: 'npl-cell npl-pin', 'data-station': station.id, 'data-upper': pin[1] < 50 ? 'true' : undefined, style: { ...position(pin), '--anchor-x': pin[0] + 'cqw' } },
+      return h('details', { className: 'npl-cell npl-pin', 'data-npl-inspector': 'map',
+        'data-station': station.id, 'data-upper': pin[1] < 50 ? 'true' : undefined, style: { ...position(pin), '--anchor-x': pin[0] + 'cqw' } },
         h('summary', { title: job.label + ' · 查看工位' },
           h('i', { className: 'npl-pin-light', 'data-state': waiting ? 'waiting' : agent ? 'present' : 'empty' }),
           h('b', null, station.id), job.short + '岗'),
-        h('div', { className: 'npl-inspector' }, h('strong', null, [job.name, job.label].filter(Boolean).join(' · ')),
+        h('div', { className: 'npl-inspector' }, h(CloseDetailsButton), h('strong', null, [job.name, job.label].filter(Boolean).join(' · ')),
           h('span', null, job.duty), h('span', null, '交付 · ' + job.output),
           h('small', null, [layout.zones?.[art.zone]?.name, art.props].filter(Boolean).join(' · ')),
           agent && !members.includes(agent) ? h(SessionWork, { agent, tickets: workByOwner.get(agent.id), label: '借用工位 · ' + activity(agent) }) : null,
@@ -827,7 +961,7 @@ window.__ModuleLoader__.load({
       return `hsl(${hue} ${35 + ((hash >>> 16) % 19)}% 73%)`;
     }
 
-    function Floor({ stations, liveAgents, aisle, roleSeats = [], tickets, events, preview, layout, team, onAssign, onTalk, finance, previewVisits, workspace }) {
+    function Floor({ stations, liveAgents, aisle, roleSeats = [], tickets, events, preview, layout, team, onAssign, onTalk, finance, previewVisits, workspace, skills }) {
       const waterColor = workspaceWaterColor(workspace);
       const atlas = useCharacterAtlas(layout.characterAtlas);
       const deskJobs = new Map(Object.entries(team).map(([id, job]) => [job.station, { ...job, id }]));
@@ -911,9 +1045,10 @@ window.__ModuleLoader__.load({
                 const visit = visits.get(a.id);
                 return visit && visit.area !== 'desk' ? visit.area === id : layout.stations[a.station]?.zone === id;
               });
-              return h('details', { key: id, className: 'npl-pin npl-pantry', 'data-room': id, style: position(project(layout, zone.marker)) },
-              h('summary', null, (id === 'pantry' ? '茶水间' : zone.name) + ' · ' + guests.length + (id === 'pantry' ? ' 人待命' : ' 人')),
-              h('div', { className: 'npl-inspector' }, guests.length ? guests.map(a =>
+              const roomName = id === 'pantry' ? '茶水间' : zone.name;
+              return h('details', { key: id, className: 'npl-pin npl-pantry', 'data-npl-inspector': 'map', 'data-room': id, style: position(project(layout, zone.marker)) },
+              h('summary', null, roomName + ' · ' + guests.length + (id === 'pantry' ? ' 人待命' : ' 人')),
+              h('div', { className: 'npl-inspector' }, h(CloseDetailsButton), h('strong', null, roomName), guests.length ? guests.map(a =>
                 h('div', { key: a.id }, h('span', null, [a.roleLabel, a.name, a.realName].filter((value, index, parts) => value && parts.indexOf(value) === index).join(' · ')),
                   onTalk ? h('button', { className: 'npl-btn npl-btn-mini', type: 'button', onClick: () => onTalk(a.id) }, '递话') : null))
                 : '当前无人'));
@@ -927,6 +1062,7 @@ window.__ModuleLoader__.load({
                 agent: occupants.get(station.id), members: members.filter(a => roleOfMember(a) === job.id),
                 workByOwner, visits, memory: history.get(job.id) });
             }),
+            layout.skillLibrary ? h(SkillStation, { layout, atlas, skills }) : null,
             atDesks.map(agent => {
               const art = layout.stations[agent.station];
               if (!art?.lamp || !agent.deviceActive || agent.tool === 'ask_user' || agent.status === 'blocked') return null;
@@ -1268,6 +1404,31 @@ window.__ModuleLoader__.load({
       }, [scope]);
 
       const scopeReady = scope === 'ALL' ? snap?.live?.scope == null : !scope || scope === snap?.live?.scope;
+      const skillScope = snap?.live?.scope ?? null;
+      const skillsEnabled = Boolean(snap?.officeLayout?.skillLibrary);
+      const [skillReport, setSkillReport] = useState(props?.initialSkills ?? null);
+      const skills = scopeReady && skillReport?.scope === skillScope ? skillReport : null;
+      useEffect(() => {
+        if (!skillsEnabled || !scopeReady || props?.preview) return;
+        const ctrl = new AbortController();
+        let timer;
+        const refresh = async () => {
+          try {
+            const query = skillScope ? '?workspace=' + encodeURIComponent(skillScope) : '';
+            const res = await fetch(SKILLS_URL + query, { signal: ctrl.signal });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const report = await res.json();
+            if (!ctrl.signal.aborted) setSkillReport(report);
+          } catch {
+            if (!ctrl.signal.aborted) setSkillReport({ scope: skillScope, status: 'error', items: [] });
+          }
+          if (!ctrl.signal.aborted) timer = setTimeout(refresh, 6500);
+        };
+        refresh();
+        return () => { ctrl.abort(); clearTimeout(timer); };
+      }, [skillScope, skillsEnabled, scopeReady, props?.preview]);
+      useEffect(() => mountSkillLibrary(panelRoot.current), [skillsEnabled, skills]);
+      useEffect(() => mountInspectors(panelRoot.current), [Boolean(snap)]);
       const jumpTo = item => focusOfficeItem(panelRoot.current, item);
 
       const copyText = async (text, label) => {
@@ -1446,9 +1607,10 @@ window.__ModuleLoader__.load({
             'section',
             { className: 'npl-main' },
             stations.length && snap.officeLayout && snap.team
-              ? h(Floor, { stations, liveAgents, aisle, workspace: snap.live?.scope, roleSeats: snap.live?.seats, tickets, events, preview: props?.preview, previewVisits: props?.previewVisits, layout: snap.officeLayout, team: snap.team, finance: snap.finance, onTalk: props?.preview ? null : chooseRecipient, onAssign: props?.preview ? null : chooseRole })
+              ? h(Floor, { stations, liveAgents, aisle, workspace: snap.live?.scope, roleSeats: snap.live?.seats, tickets, events, preview: props?.preview, previewVisits: props?.previewVisits, layout: snap.officeLayout, team: snap.team, finance: snap.finance, skills, onTalk: props?.preview ? null : chooseRecipient, onAssign: props?.preview ? null : chooseRole })
               : h('div', { className: 'npl-empty' }, (snap.employees || []).map(emp =>
                   h('div', { key: emp.id }, [emp.station, emp.name, emp.roleLabel, emp.duty].filter(Boolean).join(' · ')))),
+            skillsEnabled ? h(SkillCatalog, { skills, workspace: skillScope, preview: props?.preview }) : null,
             (snap.live?.seats || []).length
               ? h('details', { className: 'npl-directory' },
                   h('summary', null, `岗位记忆 · ${snap.live.seats.length} 个岗位`),
@@ -1546,6 +1708,8 @@ window.__ModuleLoader__.load({
     return {
       // 预览页复用同一份相机交互（见 bin/preview.js）。
       mountCamera,
+      mountSkillLibrary,
+      mountInspectors,
       focusOfficeItem,
       planBreaks,
       walkFigure,

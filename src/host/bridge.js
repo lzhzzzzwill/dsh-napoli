@@ -45,7 +45,7 @@ function emit(world, event) {
  * @param {*} ctx    Host 侧 context
  * @param {*} world  办公室世界
  */
-export function mountBridge(ctx, world, { onChange } = {}) {
+export function mountBridge(ctx, world, { onChange, skillLibrary } = {}) {
   bindRosterContext(world, ctx);
   const changed = () => { try { onChange?.(); } catch { /* 落盘失败不该打断订阅 */ } };
   if (typeof ctx.on !== 'function') {
@@ -143,6 +143,7 @@ export function mountBridge(ctx, world, { onChange } = {}) {
   listen('agent/disposed', ({ agent } = {}) => {
     const staff = forget(agent);
     const id = String(agent?.id ?? '');
+    skillLibrary?.forget(id);
     const orphan = currentOriginalTicket(id);
     markUnsettledTransfers(id, '接手人已下线，尚未收到这张工单的结单回执');
     if (orphan) {
@@ -277,6 +278,7 @@ export function mountBridge(ctx, world, { onChange } = {}) {
     }
     const staff = live.agents[id];
     if (!staff) return;
+    skillLibrary?.observe(staff, event);
 
     const ticket = currentOriginalTicket(id);
 

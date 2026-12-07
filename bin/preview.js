@@ -162,6 +162,12 @@ const fakeCtx = {
   effect: (run) => run(),
   get: (name) => ({
     sessions: fakeSessions,
+    skills: { list: async ({ cwd }) => [
+      { name: 'literature-review', description: '整理检索结果和主题证据。', source: 'bundled' },
+      { name: 'code-review', description: '检查变更、回归风险和测试覆盖。', source: 'runtime' },
+      { name: 'office-docx', description: '检查报告的标题、表格和样式。', source: 'bundled' },
+      ...(cwd ? [{ name: 'office-layout-test', description: '核对当前项目的工位和地图交互。', source: 'project-agents' }] : []),
+    ].map(skill => ({ ...skill, invocation: { userInvocable: true, modelInvocable: true } })) },
     sessionProjections: { snapshot(session) {
       const replies = [session.eventAt(1), session.eventAt(2)].map(e => e.data.usage);
       const latest = replies[1], total = latest.inputTokens + latest.cacheReadTokens;
@@ -237,8 +243,8 @@ if (WITH_AGENTS) {
 }
 
 /** 走真路由拿快照，再交给真组件渲染。 */
-function snapshot(search) {
-  const route = routes.get('/api/dsh-napoli/state');
+function snapshot(search, path = '/api/dsh-napoli/state') {
+  const route = routes.get(path);
   return new Promise((resolve, reject) => {
     const req = { method: 'GET', url: route.path + search, on: () => req, destroy() {} };
     const res = {
@@ -327,12 +333,14 @@ const previewVisits = new Map();
 async function renderPage(url) {
   const Panel = await loadPanel();
   const snap = await snapshot(url.search);
+  const skillQuery = snap.live.scope ? '?workspace=' + encodeURIComponent(snap.live.scope) : '';
+  const skills = await snapshot(skillQuery, '/api/dsh-napoli/skills');
   const scope = url.searchParams.get('all') === '1' ? 'ALL' : url.searchParams.get('workspace');
   const React = miniReact();
   const css = [];
   const roster = [...snap.live.agents, ...snap.live.aisle].map(a => a.id).sort().join('|');
   if (!previewVisits.has(roster)) previewVisits.set(roster, { current: new Map() });
-  const markup = renderToHtml(React.createElement(Panel, { initialSnap: snap, initialScope: scope, preview: true, previewVisits: previewVisits.get(roster) }), css);
+  const markup = renderToHtml(React.createElement(Panel, { initialSnap: snap, initialSkills: skills, initialScope: scope, preview: true, previewVisits: previewVisits.get(roster) }), css);
   if (url.searchParams.get('floor') === '1') return markup;
   // 预览是静态 HTML，没有宿主 React 的副作用；把同一份相机挂载函数嵌进页面执行，
   // 缩放 / 平移 / 旋转在这里也能真用。?angle=30&zoom=1.4 可直接看某个视角。
@@ -362,6 +370,8 @@ ${camera}
 ${queueNavigation}
 ${openFirst}
 <script>(${animatePreview.toString()})(${panelPlugin.walkFigure.toString()});</script>
+<script>(${panelPlugin.mountSkillLibrary.toString()})(document.getElementById('root'));</script>
+<script>(${panelPlugin.mountInspectors.toString()})(document.getElementById('root'));</script>
 </body>
 </html>`;
 }

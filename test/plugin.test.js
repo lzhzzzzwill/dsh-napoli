@@ -87,6 +87,41 @@ test('只注册真实可用的工具，模拟工具已下线', async () => {
   assert.ok(!tools.some((t) => t.name === 'office_act' || t.name === 'office_step'));
 });
 
+test('技能库按工作区读取 DSH 摘要，只记录成功加载的技能', async () => {
+  const lookedUp = [];
+  const { ctx, routes, handlers } = makeCtx({ services: {
+    sessions: { get: id => ({ header: { id, cwd: id === 'a' ? '/projects/a' : '/projects/b' } }) },
+    skills: { async snapshot({ cwd }) {
+      lookedUp.push(cwd);
+      return { complete: cwd !== '/projects/b', skills: [{
+        name: 'code-review', description: '检查变更', source: 'project-agents', provider: 'local',
+        invocation: { modelInvocable: true, userInvocable: false }, content: 'not browser data', path: '/private/file',
+      }] };
+    } },
+  } });
+  await apply(ctx, { storeDir: null });
+  const fire = (name, ...args) => handlers.get(name).forEach(fn => fn(...args));
+  const route = routes.get('/api/dsh-napoli/skills');
+  const read = async (cwd) => (await callRoute(route, { url: route.path + '?workspace=' + encodeURIComponent(cwd) })).json;
+  for (const id of ['a','b']) fire('agent/created', { agent: { id } });
+  for (const id of ['a','b']) {
+    fire('session/event', { id }, { type: 'tool/call', data: { name: 'skill', callId: '1', arguments: '{"name":"code-review"}' } });
+    fire('session/event', { id }, { type: 'tool/result', data: { message: { isError: id === 'b', source: { callId: '1' } } } });
+  }
+  const a = await read('/projects/a');
+  const b = await read('/projects/b');
+  assert.equal(a.status, 'ready');
+  assert.equal(b.status, 'partial');
+  assert.ok(Number.isFinite(a.items[0].lastUsedAt));
+  assert.equal(a.recentAt, a.items[0].lastUsedAt);
+  assert.equal(a.items[0].model, true);
+  assert.equal(a.items[0].user, false);
+  assert.equal(b.items[0].lastUsedAt, null);
+  assert.equal('content' in a.items[0] || 'path' in a.items[0], false);
+  assert.equal((await read('/unlisted/path')).status, 'unknown-scope');
+  assert.deepEqual(lookedUp, ['/projects/a','/projects/b']);
+});
+
 test('/state 返回可直接渲染的快照', async () => {
   const { ctx, routes } = makeCtx();
   await apply(ctx, { seed: 7, storeDir: null });

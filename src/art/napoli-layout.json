@@ -4,6 +4,7 @@
   "origin": [264, 61],
   "extent": [156, 120],
   "corridorY": 54,
+  "skillLibrary": {"cabinet": [71, 95], "foot": [73, 105], "pin": [73, 113]},
   "zones": {
     "studio": {"name": "产品设计室", "bounds": [1, 1, 78, 43], "marker": [10, 41], "color": "#c0775e"},
     "meeting": {"name": "项目会议室", "bounds": [83, 1, 72, 43], "marker": [144, 33], "places": [[94, 17], [135, 19], [124, 7]], "routes": [[[94, 36]], [[135, 36]], [[135, 7], [135, 36]]], "exit": [98, 36], "color": "#6d8398"},

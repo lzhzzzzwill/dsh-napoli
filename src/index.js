@@ -19,6 +19,7 @@ import { sayTo, interruptAgent, handoverTicket, reviewTicket } from './host/talk
 import { reviewSnapshot } from './host/review.js';
 import { readFile } from 'node:fs/promises';
 import { createWorkStore, reconcileOpenWork } from './host/storage.js';
+import { createSkillLibrary } from './host/skills.js';
 import { fileURLToPath } from 'node:url';
 import { mountBridge } from './host/bridge.js';
 import { liveSnapshot, seatBoss, setWorkspaceFocus, eventInScope, scopedTickets, ticketWorkspace, restoreTicketWorkspaces } from './host/roster.js';
@@ -148,6 +149,7 @@ export async function apply(ctx, config = {}) {
   const world = createWorld({ seed: config.seed ?? 20261129 });
 
   const finance = createFinance(ctx, config.financeRates);
+  const skillLibrary = createSkillLibrary(ctx, world);
 
   // 工单落盘：工单是真实的活，不能因为插件重载就消失。
   // config.storeDir === null 时不落盘（预览器与测试用）
@@ -183,9 +185,9 @@ export async function apply(ctx, config = {}) {
   // 真实智能体桥：订阅 agent/subagent 事件，把在岗名册和交互写进办公室事件流。
   // 卸载时 ctx.effect 会摘掉全部订阅，不需要手动管理。
   if (typeof ctx.effect === 'function') {
-    ctx.effect(() => mountBridge(ctx, world, { onChange: persist }), 'dsh-napoli: agent bridge');
+    ctx.effect(() => mountBridge(ctx, world, { onChange: persist, skillLibrary }), 'dsh-napoli: agent bridge');
   } else {
-    mountBridge(ctx, world, { onChange: persist });
+    mountBridge(ctx, world, { onChange: persist, skillLibrary });
   }
 
   if (restored && reconcileOpenWork(world)) persist();
@@ -380,6 +382,21 @@ export async function apply(ctx, config = {}) {
     });
     res.end(JSON.stringify(payload));
   };
+
+  install(() => ctx.webServer.register({
+    kind: 'exact',
+    path: '/api/dsh-napoli/skills',
+    async handler(req, res) {
+      if (req.method !== 'GET') return sendJson(res, 405, { error: 'method-not-allowed' });
+      let scope;
+      try {
+        scope = new URL(req.url ?? '/', 'http://127.0.0.1').searchParams.get('workspace') || null;
+      } catch {
+        return sendJson(res, 400, { error: 'bad-workspace' });
+      }
+      return sendJson(res, 200, await skillLibrary.report(scope));
+    },
+  }), 'dsh-napoli: skill library');
 
   const readBody = (req) =>
     new Promise((resolve, reject) => {

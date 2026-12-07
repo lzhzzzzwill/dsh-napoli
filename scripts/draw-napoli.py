@@ -331,6 +331,16 @@ def cabinet(x,y):
     for z in [3,7,11]:wy(x+1,y+4.1,6,z,1,'#bad0b4')
     books(x+2,y+1,13,2)
 place(107,cabinet,6,98)
+def skill_cabinet(x,y):
+    box(x,y,8,5,1,14,blue)
+    box(x-.4,y-.4,9,6,15,1,honey)
+    for z in (4,9):
+        wy(x+1,y+5.1,6,z,4,'#3c6067')
+        for i,color in enumerate(('#f5d184','#c68965','#9db5a6')):
+            wy(x+1.4+i*1.7,y+5.2,1.25,z+.5,3,color)
+    books(x+1,y+1,16,2)
+sx,sy=layout['skillLibrary']['cabinet']
+place(sx+sy+5,skill_cabinet,sx,sy)
 # Low cutaway partitions keep desks visible. Doorways open onto the tiled passage.
 def partition(x,y,span,axis,glazed=False):
     def at(t,z):

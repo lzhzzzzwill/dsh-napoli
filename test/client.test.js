@@ -648,7 +648,7 @@ test('递话向主会话提交原生排队消息，向子会话递便签，失�
   assert.match(notice(), /这个会话无法续接/);
 });
 
-test('点开的详情卡有关闭按钮，不用再靠点名字关掉', async () => {
+test('工位、房间、人物和技能清单各有一个关闭按钮', async () => {
   const spec = await loadClient();
   const React = miniReact();
   let Panel;
@@ -661,15 +661,48 @@ test('点开的详情卡有关闭按钮，不用再靠点名字关掉', async ()
   snap.live.aisle = [];
 
   const tree = React.createElement(Panel, { initialSnap: snap, previewVisits: { current: new Map() } });
-  const closes = findAll(tree, 'npl-inspector-close');
-  assert.equal(closes.length, 1, '每个工位详情卡都有一个关闭按钮');
-  assert.equal(closes[0].type, 'button');
-  assert.equal(closes[0].props['aria-label'], '关闭详情');
-  assert.equal(renderToText(closes[0]), '×');
+  const cards = ['npl-cell','npl-pantry','npl-figure','npl-skill-catalog'].flatMap(kind => findAll(tree, kind));
+  assert.equal(cards.length, snap.stations.length + 4);
+  for (const card of cards) {
+    const [close, ...extra] = findAll(card, 'npl-inspector-close');
+    assert.equal(extra.length, 0);
+    assert.equal(close.type, 'button');
+    assert.match(close.props['aria-label'], /^关闭/);
+    assert.equal(renderToText(close), '×');
+  }
+});
 
-  // 点的还是关闭按钮，不能穿透到 summary 上变成“再开一次”
-  let prevented = false;
-  let stopped = false;
-  closes[0].props.onClick({ preventDefault: () => { prevented = true; }, stopPropagation: () => { stopped = true; } });
-  assert.ok(prevented && stopped, '关闭按钮拦住默认行为与冒泡');
+test('地图卡片可用按钮、Esc、点外部关闭，关闭按钮将焦点还给原铭牌', async () => {
+  const { mountInspectors } = (await loadClient()).factory(() => miniReact());
+  const listeners = new Map();
+  const events = {
+    addEventListener: (name, fn) => listeners.set(name, fn),
+    removeEventListener: (name) => listeners.delete(name),
+  };
+  let focus = 0;
+  const card = { open: true, contains: () => false, querySelector: () => ({ focus: () => focus++ }) };
+  const other = { open: true, contains: () => true };
+  const root = { ...events, ownerDocument: events, querySelectorAll: () => [card, other] };
+  const unmount = mountInspectors(root);
+  const send = type => listeners.get(type)({
+    key: 'Escape',
+    target: { closest: selector => selector === '.npl-inspector-close' ? { closest: () => card } : card },
+    preventDefault() {},
+    stopPropagation() {},
+  });
+  send('click');
+  assert.equal(card.open, false);
+  assert.equal(focus, 1);
+  assert.equal(other.open, true);
+  card.open = true;
+  send('keydown');
+  assert.equal(card.open, false);
+  assert.equal(focus, 2);
+  card.open = true;
+  send('pointerdown');
+  assert.equal(card.open, false);
+  assert.equal(other.open, true);
+  assert.equal(focus, 2);
+  unmount();
+  assert.equal(listeners.size, 0);
 });
