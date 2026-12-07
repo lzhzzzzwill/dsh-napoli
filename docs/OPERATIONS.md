@@ -143,3 +143,15 @@ DSH 的 `startActivation` 起的是**一次性子代理**：任务交付后它�
 - 工单状态文案：`待派` / `排队` / `在做` / `等下一步` / `待验收` / `完成` / `中断` / `被打回` / `待重新分派`。
 - 落盘：`data/live.json`（工单 + 座位/岗位记忆；名册不存，重载后用 `ctx.agents.list()` 重建，所以插件刚加载的瞬间可能显示 0 人）。
 - 路由：`GET /api/dsh-napoli/state`（快照，`?workspace=<路径>` 锁定范围，`?all=1` 看全部）· `POST /api/dsh-napoli/act`（`dispatch` / `say` / `interrupt` / `handover` / `reset`；其余动作返回 410 `simulation-retired`）。
+
+## 插件市场上架（dshmarket / Discover）
+
+市场索引 = npm 包 `dsh-plugin-catalog` 的 `index.json`，它由 `awesome-dsh-plugin/awesome-dsh-plugin`
+仓库的 `data/plugins/<owner>__<repo>.yml` 生成。所以顺序是：
+
+1. `npm publish`（索引只收 npm 上已发布、有明确版本的插件）；
+2. 给 GitHub 仓库加 `dsh-plugin` topic；
+3. 向 `awesome-dsh-plugin` 提 PR，只加一个文件 `data/plugins/lzhzzzzwill__dsh-napoli.yml`（内容见 `docs/market-entry.yml`）。
+
+硬性要求（CI 自动校验）：`package.json` 声明 `dsh.bundle`（本项目已满足）、仓库根有 `cordis.patch.yml`、
+仓库存在满 1 天、有真实可用的代码、描述属实且不带营销词。
