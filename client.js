@@ -825,7 +825,8 @@ window.__ModuleLoader__.load({
         h(ContextLedger, { agents }));
     }
 
-    const librarian = { id: 'napoli-librarian', name: '技能管理员', role: 'design' };
+    // 技能库没有独立岗位：由「产品运营」兼任（所以人型用运营那位，派活用 role: growth）。
+    const librarian = { id: 'napoli-librarian', name: '技能管理员', role: 'growth', also: '产品运营兼任' };
     const skillSources = new Map([
       ['project-dsh', '项目 · DSH'], ['project-agents', '项目 · Agents'], ['runtime', '插件注册'],
       ['user-dsh', '个人 · DSH'], ['user-agents', '个人 · Agents'], ['bundled', '内置'], ['custom', '自定义目录'],
@@ -845,7 +846,7 @@ window.__ModuleLoader__.load({
       const count = status === 'ready' || status === 'partial' ? ' · ' + skills.items.length + ' 项' : '';
       return h(React.Fragment, null,
         h('a', { className: 'npl-skill-person', style: position(project(layout, spot.foot)),
-          href: '#npl-skills', title: librarian.name, 'aria-label': '技能管理员 · 打开技能清单' },
+          href: '#npl-skills', title: '技能管理员（产品运营兼任）', 'aria-label': '技能管理员（产品运营兼任）· 打开技能清单' },
           atlas && skills ? h(Sprite, { agent: librarian, pose: recent ? 'reading' : 'idle', atlas }) : null),
         h('a', { className: 'npl-pin npl-skill-pin', style: position(project(layout, spot.pin)), href: '#npl-skills',
           'data-recent': recent ? 'true' : undefined }, h('i', { 'aria-hidden': 'true' }), '技能库' + count));
@@ -868,7 +869,7 @@ window.__ModuleLoader__.load({
         return '调用权限未知';
       };
       return h('details', { id: 'npl-skills', className: 'npl-skill-catalog', 'data-npl-inspector': 'inline' },
-        h('summary', null, '技能管理员 · Skills 清单'),
+        h('summary', null, '技能管理员 · Skills 清单（产品运营兼任）'),
         h('div', { className: 'npl-skill-content' },
           h(CloseDetailsButton, { label: '关闭技能清单' }),
           h('small', null, preview ? '示例目录' : workspace ? baseName(workspace) + ' · 工作区目录' : '共享目录 · 选择工作区可查看项目技能'),

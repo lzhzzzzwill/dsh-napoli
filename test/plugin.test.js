@@ -1072,3 +1072,12 @@ test('上下文保留官方读数，增量统计独有事件，容量未知不�
   assert.deepEqual(readSessionContext(ctx,'q'),c);
   assert.equal(readSessionContext({get:()=>({get(){throw Error('disposed')}})},'q'),null);
 });
+
+test('技能库没有独立岗位：挂在产品运营名下，派活人设里带技能职责', async () => {
+  const { TEAM, personaOf, inferTeam } = await import('../src/core/team.js');
+  assert.equal(TEAM.curator, undefined, '团队仍是 8 个岗位，没有第 9 个技能岗');
+  assert.match(TEAM.growth.duty, /技能库管理员/, '运营兼任技能库管理员');
+  assert.match(TEAM.growth.output, /技能使用报告/);
+  assert.match(personaOf('growth'), /技能库/, '派 growth 的活时，人设自动带上技能职责');
+  assert.equal(inferTeam('清理没人用的技能'), 'growth', '技能相关任务会路由到运营');
+});
