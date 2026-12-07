@@ -158,6 +158,7 @@ export function liveSnapshot(world, workspace = world.live?.workspace ?? null, w
     deviceActive: Boolean(entry.activeCalls?.size),
     preset: entry.preset ?? null,
     parent: entry.parent ?? null,
+    isSubagent: entry.isSub === true || Boolean(entry.parent),
     cwd: entry.cwd ?? null,
     bubble: entry.bubble ? { text: entry.bubble.text, at: entry.bubble.at } : null,
     context: withContext ? readSessionContext(contexts.get(world), entry.id) : null,

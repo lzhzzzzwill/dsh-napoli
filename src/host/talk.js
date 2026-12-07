@@ -60,13 +60,23 @@ function services(ctx) {
  * 而 rootOf(一次性子代理) 会返回它自己，直接拿它当 sender 会报
  * 「send_message requires another agent in the subagent tree」。
  *
- * 顺序：正在对话的那个 agent → 老板桌 → 任意在岗 agent → 该子树的 root。
- * 一律排除 target 本人。
+ * 优先由目标树的 root 转发。目标就是 root 时，才在同树的其他成员中找发送方。
  */
 function senderFor(ctx, world, target) {
   const agents = ctx.get?.('agents');
   const subagents = ctx.get?.('subagents');
   const targetId = String(target?.id ?? '');
+  let targetRoot;
+  try { targetRoot = subagents?.rootOf?.(target); }
+  catch {
+    // A child can be between activations while its creator remains live.
+    const parentId = world.live?.agents?.[targetId]?.parent;
+    try {
+      const parent = parentId && agents?.get?.(parentId);
+      if (parent) targetRoot = subagents.rootOf(parent);
+    } catch { /* The host will still validate the delivery. */ }
+  }
+  if (targetRoot?.id && targetRoot.id !== targetId) return targetRoot;
   const candidates = [];
   try {
     const initiator = agents?.currentInitiator?.();
@@ -88,15 +98,13 @@ function senderFor(ctx, world, target) {
   } catch {
     /* 忽略 */
   }
-  try {
-    const root = subagents?.rootOf?.(target);
-    if (root) candidates.push(root);
-  } catch {
-    /* 忽略 */
-  }
   for (const candidate of candidates) {
     const id = String(candidate?.id ?? '');
-    if (id && id !== targetId) return candidate;
+    if (!id || id === targetId) continue;
+    if (!targetRoot?.id) return candidate;
+    try {
+      if (subagents.rootOf(candidate)?.id === targetRoot.id) return candidate;
+    } catch { /* This candidate is no longer available. */ }
   }
   return undefined;
 }
@@ -160,6 +168,7 @@ export async function sayTo(ctx, world, { target, text, workspace } = {}) {
     return { ok: true, messageId: String(messageId ?? ''), targetId: String(agent.id) };
   } catch (error) {
     const message = String(error?.message ?? error);
+    if (error?.code === 'NOT_RESUMABLE' || /cannot be resumed/i.test(message)) return { ok: false, error: 'session-not-resumable' };
     // 同一棵树里没别的成员可代发（或目标已经结束），这不是"发送失败"，是关系不成立
     if (/another agent|subagent tree/i.test(message)) return { ok: false, error: 'not-in-tree' };
     return { ok: false, error: `send-failed: ${message}` };

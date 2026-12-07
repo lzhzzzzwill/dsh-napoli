@@ -642,7 +642,7 @@ test('双向对话：say 走同树 root 发消息，interrupt 走用户权限', 
   const sent = [];
   const interrupted = [];
   const sessions = { get: (id) => ({ header: { id, cwd: '/w/p', origin: 'subagent', parentSession: 'root' } }) };
-  const agents = { list: () => [{ id: 'kid-1' }], get: (id) => (id === 'kid-1' ? { id } : undefined), currentInitiator: () => ({ id: 'kid-1' }) };
+  const agents = { list: () => [{ id: 'kid-1' }], get: (id) => (id === 'kid-1' ? { id } : undefined), currentInitiator: () => ({ id: 'another-tree' }) };
   const subagents = {
     rootOf: () => ({ id: 'root-1' }),
     sendMessage: async (sender, targetId, content) => {

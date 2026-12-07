@@ -333,6 +333,7 @@ export async function apply(ctx, config = {}) {
               'already-owns': '这张单子已经在他手上了',
               'not-in-tree': '不在同一棵子代理树里，或它已经结束，递不进去',
               'no-sender': '找不到能代发的 agent',
+              'session-not-resumable': '该会话无法续接，请打开原会话发送，或选择其他收件人',
             })[error] ?? error;
 
             if (args.action === 'interrupt') {

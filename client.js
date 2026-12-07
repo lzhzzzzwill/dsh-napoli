@@ -247,17 +247,20 @@ window.__ModuleLoader__.load({
       '派活': 'handoff', '交东西': 'handoff', '举牌等人': 'asking',
     };
 
-    function spritePose(agent) {
+    function spritePose(agent, workingTicket) {
       if (agent.status === 'blocked') return 'asking';
-      const deskPose = CAST.includes(agent.deskRole ?? agent.role) ? 'desk' : 'thinking';
-      if (agent.tool && agent.deviceActive === false) return agent.status === 'running' ? deskPose : 'idle';
-      return ACTION_POSE[agent.action] || (agent.status === 'running' ? deskPose : agent.action ? 'thinking' : 'idle');
+      if (agent.deviceActive !== false && ACTION_POSE[agent.action]) return ACTION_POSE[agent.action];
+      if (agent.status === 'running' || workingTicket) return 'desk';
+      return agent.action && !(agent.tool && agent.deviceActive === false) ? 'thinking' : 'idle';
     }
 
-    function activity(agent) {
+    function activity(agent, workingTicket) {
       if (agent.status === 'blocked') return '卡住';
-      if (agent.status === 'running' && (!agent.action || (agent.tool && agent.deviceActive === false))) return '在岗工作';
-      return agent.action || agent.activity || (agent.status === 'running' ? '在干' : '空闲');
+      if (agent.status === 'running' || workingTicket) {
+        if (agent.deviceActive !== false && (agent.tool || ACTION_POSE[agent.action]) && agent.action) return agent.action;
+        return workingTicket ? '执行工单' : '在岗工作';
+      }
+      return agent.action || agent.activity || '空闲';
     }
 
     /**
@@ -557,8 +560,9 @@ window.__ModuleLoader__.load({
     }
 
     function AgentFigure({ agent, spot, tickets, memory, inAisle, upperRow, rest, route, atlas }) {
-      const pose = rest?.pose ?? spritePose(agent);
-      const label = rest?.label ?? activity(agent);
+      const workingTicket = Boolean(tickets?.length);
+      const pose = rest?.pose ?? spritePose(agent, workingTicket);
+      const label = rest?.label ?? activity(agent, workingTicket);
       const location = rest?.area ?? (inAisle ? 'aisle' : 'desk');
       const place = { pantry: '茶水间', meeting: '项目会议室' }[location] ?? agent.station ?? '过道';
       const figure = useRef(null);
@@ -595,7 +599,7 @@ window.__ModuleLoader__.load({
         }
       }, className: 'npl-figure' + (inAisle ? ' npl-standing' : ''), style: spot && { ...spot, '--anchor-x': parseFloat(spot.left) + 'cqw' },
         'data-agent-id': agent.id, 'data-route': route, 'data-rest': rest?.area,
-        'data-busy': agent.status === 'running' ? 'true' : undefined,
+        'data-busy': agent.status === 'running' || (workingTicket && agent.status !== 'blocked') ? 'true' : undefined,
         'data-location': location,
         'data-upper': upperRow ? 'true' : undefined },
         h('summary', { title: agent.name + ' · ' + label, 'aria-label': agent.name + '，' + label + '，查看详情' },
@@ -800,7 +804,7 @@ window.__ModuleLoader__.load({
           h('small', null, [layout.zones?.[art.zone]?.name, art.props].filter(Boolean).join(' · ')),
           agent && !members.includes(agent) ? h(SessionWork, { agent, tickets: workByOwner.get(agent.id), label: '借用工位 · ' + activity(agent) }) : null,
           members.length ? members.map(member => h(SessionWork, { key: member.id, agent: member, tickets: workByOwner.get(member.id),
-            label: visits.get(member.id)?.label ?? activity(member) }))
+            label: visits.get(member.id)?.label ?? activity(member, workByOwner.has(member.id)) }))
             : h('small', null, '当前无岗位会话' + (agent ? '' : ' · 空工位')),
           h(RoleHistory, { memory }),
           job.id === 'finance' && finance ? h('strong', null, '模型费估算 · ' + expenseAmount(finance)) : null,
@@ -1218,6 +1222,8 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = useState('');
       const [talkTarget, setTalkTarget] = useState('');
       const [talkDraft, setTalkDraft] = useState('');
+      const [talking, setTalking] = useState(false);
+      const talkPending = useRef(false);
       const talkInput = useRef(null);
       const chooseRecipient = id => {
         setTalkTarget(id);
@@ -1331,8 +1337,11 @@ window.__ModuleLoader__.load({
       };
 
       const talk = async (action) => {
+        const text = talkDraft.trim();
+        if (talkPending.current || (action === 'say' && !text)) return;
         const target = talkTarget || members[0]?.id;
-        if (talkTarget && !members.some(a => a.id === talkTarget)) {
+        const recipient = members.find(a => a.id === target);
+        if (talkTarget && !recipient) {
           setNotice('该会话已离开，请重新选择收件人');
           return;
         }
@@ -1340,19 +1349,35 @@ window.__ModuleLoader__.load({
           setNotice('还没有在岗的 agent 可以说话');
           return;
         }
+        if (!scopeReady) {
+          setNotice('工作区正在切换，请稍候。');
+          return;
+        }
+        talkPending.current = true;
+        setTalking(true);
         try {
           if (action === 'say') {
-            const text = talkDraft.trim();
-            if (!text) return;
-            await post({ kind: 'say', target, text });
-            setTalkDraft('');
+            if (!recipient.parent && recipient.isSubagent !== true && props?.onPromptSession) {
+              await props.onPromptSession(target, text);
+            } else {
+              await post({ kind: 'say', target, text });
+            }
+            setTalkDraft(draft => draft.trim() === text ? '' : draft);
             setNotice('话已经递到他的桌上');
           } else {
             await post({ kind: 'interrupt', target });
             setNotice('已叫停');
           }
         } catch (err) {
-          setNotice((action === 'say' ? '递不过去：' : '停不下来：') + (err.message || String(err)));
+          const error = err.message || String(err);
+          const reason = error === 'session-not-resumable' || /cannot be resumed/i.test(error)
+            ? '这个会话无法续接，请打开原会话发送，或选择其他收件人。'
+            : error === 'no-sender' || error === 'not-in-tree'
+              ? '找不到能向此会话递话的同树成员，请打开原会话发送。' : error;
+          setNotice((action === 'say' ? '递不过去：' : '停不下来：') + reason);
+        } finally {
+          talkPending.current = false;
+          setTalking(false);
         }
       };
 
@@ -1496,8 +1521,8 @@ window.__ModuleLoader__.load({
                   if (e.key === 'Enter') talk('say');
                 },
               }),
-              h('button', { type: 'button', className: 'npl-btn', onClick: () => talk('say'), disabled: !talkDraft.trim() }, '递话'),
-              h('button', { type: 'button', className: 'npl-btn', title: '叫停它正在跑的活', onClick: () => talk('interrupt') }, '叫停'),
+              h('button', { type: 'button', className: 'npl-btn', onClick: () => talk('say'), disabled: talking || !talkDraft.trim() }, '递话'),
+              h('button', { type: 'button', className: 'npl-btn', title: '叫停它正在跑的活', onClick: () => talk('interrupt'), disabled: talking }, '叫停'),
             ),
             notice ? h('div', { className: 'npl-note', role: 'status' }, notice) : null,
             h(TicketTray, { tickets, agents: members,
@@ -1530,6 +1555,17 @@ window.__ModuleLoader__.load({
           // Use the host's own public UI services where present; bare preview and older hosts still work.
           const workspace = ctx.get?.('uiWorkspace') ?? ctx.uiWorkspace;
           const sidebar = ctx.get?.('sidebarRight') ?? ctx.sidebarRight;
+          const remoteSession = (ctx.get?.('remote') ?? ctx.remote)?.session;
+          const onPromptSession = typeof remoteSession?.prompt === 'function' ? async (sessionId, text) => {
+            const result = await remoteSession.prompt({
+              requestId: globalThis.crypto.randomUUID(), sessionId, mode: 'queue',
+              content: [{ type: 'text', text }],
+              clientTimeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+            });
+            if (result?.ok !== true || result.value?.accepted !== true) {
+              throw new Error(result?.error?.message || 'DSH 未确认接收消息，请在原会话核对。');
+            }
+          } : null;
           const canOpenSession = typeof workspace?.openSession === 'function';
           const canOpenFile = typeof sidebar?.openResourceIn === 'function' || (canOpenSession && typeof sidebar?.openResource === 'function');
           const onOpenSession = canOpenSession ? id => workspace.openSession(id) : null;
@@ -1542,7 +1578,7 @@ window.__ModuleLoader__.load({
             await workspace.openSession(id);
             return sidebar.openResource(address);
           } : null;
-          return h(OfficePanel, { ...props, onOpenSession, onOpenFile });
+          return h(OfficePanel, { ...props, onOpenSession, onOpenFile, onPromptSession });
         }
         ctx.slots.inject('sidebar.panellist', () =>
           ctx.slots.register(

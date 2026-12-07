@@ -248,7 +248,11 @@ def character(role, variant, pose, frame):
     t = Tile(FRAME, FRAME)
     seated = pose in ('typing','reading','thinking','desk')
     beat = int(frame in (1,2))
-    bob = (1 if seated else 0) - (beat if pose in ('walk','idle','thinking') else 0)
+    # Working frames need motion you can actually see at 40 px: the body breathes,
+    # the hands tap, and the prop under them updates on every frame.
+    tap = (0, 2, 3, 1)[frame]
+    alt = (3, 1, 0, 2)[frame]
+    bob = (1 if seated else 0) - (beat if pose in ('walk','idle','thinking','desk','typing','reading') else 0)
     # Body height and shoulder width are independent of the head and accessories.
     broad = [1,0,1,2,2,0,0,0][role]
     dy = [0,1,2,1,-1,2,0,0][role]+bob
@@ -447,7 +451,7 @@ def character(role, variant, pose, frame):
         rect(16, 25, 8, 1, cream)
     elif pose == 'desk':
         # Role-specific desktop props share the seated silhouette and hand frames.
-        x = [0, 1, 2, 1][frame]
+        x = tap
         if role in (3, 4):  # Browser preview or terminal.
             rect(23, 17, 13, 10, ink)
             rect(24, 18, 11, 7, '#88bcca' if role == 3 else '#36565a')
@@ -476,15 +480,20 @@ def character(role, variant, pose, frame):
             else:
                 for col in (21, 25, 29): rect(col, 21, 3, 3, accent)
                 rect(21+x, 26, 6, 1, coat)
-        rect(14, 23+beat, 6, 3, coat)
+        rect(14, 23, 6, 3, coat)
         rect(19+x, 24+beat, 4, 2, skin)
     elif pose=='typing':
         rect(20,25,14,3,ink); rect(21,25,12,1,light)
-        rect(14,22+beat,6,3,coat); rect(19,22+beat,4,2,skin); rect(26,23-beat,4,2,skin)
+        # Both hands work the keys, alternating so the loop never freezes.
+        rect(14,22+tap,6,3,coat); rect(19,22+tap,4,2,skin)
+        rect(26,23+alt,4,2,skin)
+        rect(22+tap,25,2,1,cream); rect(29+alt,25,2,1,light)
     elif pose=='reading':
         rect(17,21,8,7,ink); rect(25,20,7,8,ink)
         rect(18,21,6,5,cream); rect(25,20+beat,6,6,'#e7cca1')
-        rect(19,23,4,1,shade); rect(16,24,3,2,skin); rect(30,23,3,3,skin)
+        rect(19,23,4,1,shade); rect(16,24,3,2,skin); rect(30,23+alt,3,3,skin)
+        # The facing page flips while the hand follows it.
+        rect(26,22+beat,4,1,shade); rect(29-alt//2,20,2,2,cream)
     elif pose=='asking':
         rect(26,15+beat,3,8,coat); rect(27,12+beat,3,6,skin)
         rect(28,9+beat,2,5,skin)

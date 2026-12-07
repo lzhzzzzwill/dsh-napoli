@@ -401,6 +401,33 @@ test('茶水间和会议室列出各自成员，执行任务和等待答复的�
   assert.equal(findAll(tree, 'npl-sprite')[0].props['data-pose'], 'typing');
 });
 
+test('任务进行中的角色用工作姿态：动作词细分动画，工单在跑也算上班', async () => {
+  const spec = await loadClient();
+  const React = miniReact();
+  let Panel;
+  spec.factory(() => React).apply({ slots: {
+    inject: (_key, fn) => fn(),
+    register: (slot, component) => { if (slot.name === 'main') Panel = component; },
+  } });
+  const snap = await realSnapshot();
+  snap.live.agents = [
+    // 有工具在跑：动作词决定用哪一行动画（翻文件 = reading）。
+    { id: 'busy', name: '开发', station: 'S1', role: 'frontend', status: 'running', action: '翻文件', tool: 'read', deviceActive: true },
+    // 工单还在 working，但 agent 这一拍没报 running：不能退回 idle，仍然坐回工位干活。
+    { id: 'lag', name: '测试', station: 'S5', role: 'qa', status: 'idle' },
+  ];
+  snap.live.aisle = [];
+  snap.tickets = [{ id: 'T900', owner: 'lag', status: 'working', title: '验收退款' }];
+  React.__resetHooks();
+  const tree = React.createElement(Panel, { initialSnap: snap, previewVisits: { current: new Map() } });
+  const figures = findAll(tree, 'npl-figure');
+  assert.deepEqual(figures.map(f => findAll(f, 'npl-sprite')[0].props['data-pose']), ['reading', 'desk']);
+  assert.deepEqual(figures.map(f => f.props['data-busy']), ['true', 'true'], '两个都在上班，都要有忙碌标记');
+  assert.match(renderToText(figures[1]), /执行工单/, '工单在跑时标签不写空闲');
+  assert.ok(!findAll(tree, 'npl-figure').some(f => f.props['data-location'] === 'pantry'),
+    '工单在跑的人不会去茶水间待命');
+});
+
 test('空闲人物分散落座、按自己的时间换区，真实工作立即打断休息', async () => {
   const { planBreaks } = (await loadClient()).factory(() => miniReact());
   const { officeLayout } = await realSnapshot();
@@ -541,6 +568,66 @@ test('验收按钮提交当前版本，交付会话和项目内文件走宿主�
   await byText('确认完成').props.onClick();
   assert.deepEqual(requests,[['/api/dsh-napoli/act',{kind:'review',ticketId:'T002',decision:'approve',reason:'',
     reviewVersion:'fresh-token',workspace:'/projects/napoli'}]]);
+});
+
+test('递话向主会话提交原生排队消息，向子会话递便签，失败时保留草稿', async t => {
+  const snap = await realSnapshot();
+  snap.live.agents = [
+    { id: 'root', name: '主会话', station: 'S0', status: 'running', isSubagent: false },
+    { id: 'kid', name: '子会话', station: 'S5', status: 'idle', isSubagent: true },
+  ];
+  snap.tickets = [{ id: 'T011', owner: 'kid', status: 'working', title: '测试' }];
+  const React = miniReact();
+  const states = [];
+  let index = 0, panel, accept = false;
+  React.useState = initial => {
+    const i = index++;
+    if (!(i in states)) states[i] = initial;
+    return [states[i], value => { states[i] = typeof value === 'function' ? value(states[i]) : value; }];
+  };
+  const requests = [];
+  const native = [];
+  t.mock.method(globalThis, 'fetch', async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    return { ok: false, json: async () => ({ ok: false, error: 'session-not-resumable' }) };
+  });
+  const remote = { session: { prompt: async request => {
+    native.push(request);
+    return accept ? { ok: true, value: { accepted: true } } : { ok: false, error: { message: '宿主拒绝接收' } };
+  } } };
+  (await loadClient()).factory(() => React).apply({ get: key => key === 'remote' ? remote : undefined,
+    slots: { inject: (_key, fn) => fn(), register(slot, fn) { if (slot.name === 'main') panel = fn; } },
+  });
+  const render = () => { index = 0; return panel({ initialSnap: snap }); };
+  const messageInput = () => findAll(render(), 'npl-input').find(el => el.props.placeholder?.includes('给这个工位'));
+  const say = () => findAll(render(), 'npl-btn').find(el => el.props.className === 'npl-btn' && renderToText(el) === '递话').props.onClick();
+  const notice = () => renderToText(findAll(render(), 'npl-note').find(el => el.props.role === 'status'));
+  const figures = findAll(render(), 'npl-figure');
+  assert.deepEqual(figures.map(el => findAll(el, 'npl-sprite')[0].props['data-pose']), ['desk','desk']);
+  assert.ok(figures.every(el => el.props['data-rest'] === undefined));
+
+  messageInput().props.onChange({ target: { value: '请核对动画' } });
+  await say();
+  assert.equal(messageInput().props.value, '请核对动画');
+  assert.match(notice(), /宿主拒绝接收/);
+  accept = true;
+  await say();
+  assert.equal(messageInput().props.value, '');
+  assert.equal(native.length, 2);
+  assert.notEqual(native[0].requestId, native[1].requestId);
+  assert.deepEqual(native.map(({ sessionId, mode, content }) => ({ sessionId, mode, content })), [
+    { sessionId: 'root', mode: 'queue', content: [{ type: 'text', text: '请核对动画' }] },
+    { sessionId: 'root', mode: 'queue', content: [{ type: 'text', text: '请核对动画' }] },
+  ]);
+
+  const select = findAll(render(), 'npl-select').find(el => el.props.title?.includes('在岗 agent'));
+  select.props.onChange({ target: { value: 'kid' } });
+  messageInput().props.onChange({ target: { value: '请回报' } });
+  await say();
+  assert.equal(native.length, 2);
+  assert.deepEqual(requests, [{ kind: 'say', target: 'kid', text: '请回报', workspace: null }]);
+  assert.equal(messageInput().props.value, '请回报');
+  assert.match(notice(), /这个会话无法续接/);
 });
 
 test('点开的详情卡有关闭按钮，不用再靠点名字关掉', async () => {
