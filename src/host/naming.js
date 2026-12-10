@@ -33,13 +33,35 @@ export const isPlaceholder = (name) =>
 /** 这几个 preset 是"哪套配置"，不是名字：拼上短 id 才分得清谁是谁。 */
 export const GENERIC_PRESETS = new Set(['standard', 'minimal', 'ptc', 'default', 'cordis']);
 
-// Sessions without a team role keep the same office name across seats and workspace filters.
-const guestFamilies = ['沈', '许', '陆', '宋', '温', '何', '梁', '周'];
-const guestGivenNames = ['星野', '知夏', '予安', '明川', '书宁', '亦舟', '南乔', '景行', '清和', '言初', '时雨'];
+// Fictional office names for unnamed agents. Keep their order stable across reloads.
+const guestNames = [
+  '林知夏', '陆予安', '沈星野', '宋清和',
+  '葵', '陽菜', '蓮', '結衣',
+  '서연', '지우', '민준', '수빈',
+  'Ananya', 'Ishaan', 'Meera', 'Ravi',
+  'Mai', 'Minh', 'Quỳnh', 'Tuấn',
+  'Ayu', 'Dewi', 'Bima', 'Putri',
+  'Layla', 'Omar', 'Salma', 'Youssef',
+  'Elif', 'Deniz', 'Emre', 'İpek',
+  'Adéọlá', 'Chidi', 'Ngozi', 'Tunde',
+  'Akinyi', 'Wanjiku', 'Kamau', 'Otieno',
+  'Naledi', 'Sipho', 'Lerato', 'Thabo',
+  'Giulia', 'Luca', 'Chiara', 'Matteo',
+  'Amélie', 'Luc', 'Inès', 'Rémi',
+  'Greta', 'Jonas', 'Lena', 'Felix',
+  'Astrid', 'Sigrid', 'Oskar', 'Linnea',
+  'Zofia', 'Piotr', 'Maja', 'Tomasz',
+  'Niamh', 'Cian', 'Aoife', 'Ronan',
+  'Sofía', 'Diego', 'Ximena', 'Mateo',
+  'João', 'Luísa', 'Caio', 'Beatriz',
+  'Valentina', 'Julián', 'Camila', 'Tomás',
+  'Aroha', 'Maia', 'Nikau', 'Hana',
+  'Grace', 'Miles', 'Alice', 'Theo',
+];
 export function guestName(sessionId) {
   let hash = 2166136261;
   for (const ch of String(sessionId)) hash = Math.imul(hash ^ ch.codePointAt(0), 16777619) >>> 0;
-  return guestFamilies[hash % guestFamilies.length] + guestGivenNames[Math.floor(hash / guestFamilies.length) % guestGivenNames.length];
+  return guestNames[hash % guestNames.length];
 }
 
 export function characterName(id, hostName) {

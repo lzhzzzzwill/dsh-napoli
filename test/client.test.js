@@ -789,9 +789,9 @@ test('财务按 agent 分摊：每个会话的花费与上下文占用都在同�
   snap.live.agents = [
     { id: 's-qa', name: '朱莉娅', role: 'qa', station: 'S5', status: 'idle',
       context: { pressureTokens: 300000, contextWindow: 1000000, ratio: 0.3 } },
-    { id: 's-fe', name: '恩佐', role: 'frontend', station: 'S3', status: 'idle' },
+    { id: 'guest', name: '周南乔', station: 'S3', status: 'idle', context: { ratio: 0.41 } },
   ];
-  snap.live.aisle = [];
+  snap.live.aisle = [{ id: 's-fe', name: '许书宁 #4c5e', role: 'frontend', deskRole: 'frontend', status: 'idle' }];
   snap.finance = { ...(snap.finance || {}), bySession: [
     { id: 's-qa', cwd: '/w', low: 1.2345, high: 2.4, priced: 12, skipped: 1 },
     { id: 's-fe', cwd: '/w', low: 0.05, high: 0.1, priced: 3, skipped: 0 },
@@ -799,11 +799,13 @@ test('财务按 agent 分摊：每个会话的花费与上下文占用都在同�
 
   const tree = React.createElement(Panel, { initialSnap: snap, previewVisits: { current: new Map() } });
   const text = renderToText(tree);
-  assert.match(text, /按 agent 花费 · 2 位/, '财务面板有按 agent 的账单');
+  assert.match(text, /按 agent 花费 · 3 位/, '财务面板有按 agent 的账单');
   assert.match(text, /朱莉娅/, '列出每个 agent');
   assert.match(text, /¥1\.23/, '大额保留两位');
   assert.match(text, /¥0\.0500/, '小额保留四位，不至于都显示成 ¥0.00');
   assert.match(text, /上下文 30%/, '同一行带上下文占用');
-  // 贵的排在前面
-  assert.ok(text.indexOf('朱莉娅') < text.indexOf('恩佐'), '按花费从高到低');
+  const expected = ['朱莉娅 · S5 测试工程师', '许书宁 #4c5e · S3 前端工程师', '周南乔 · 未分配'];
+  assert.deepEqual(findAll(tree, 'npl-agent-cost-name').map(renderToText), expected);
+  const sessions = findAll(tree, 'npl-ledger-session').map(node => renderToText(node.props.children[0]));
+  for (const name of expected) assert.ok(sessions.some(summary => summary.startsWith(name)));
 });

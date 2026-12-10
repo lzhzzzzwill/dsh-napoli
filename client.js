@@ -841,15 +841,22 @@ window.__ModuleLoader__.load({
         [h('dt', { key: label }, label), h('dd', { key: label + '-value' }, number(n))]));
     }
 
-    function ContextLedger({ agents }) {
+    function ledgerName(agent, team) {
+      const job = team?.[agent.deskRole ?? agent.role];
+      const assignment = job?.station ? job.station + ' ' + job.label
+        : agent.roleLabel ? agent.roleLabel + '（无固定工位）' : '未分配';
+      return agent.name + ' · ' + assignment;
+    }
+
+    function ContextLedger({ agents, team }) {
       const ordered = [...agents].sort((a, b) => (b.context?.ratio ?? -1) - (a.context?.ratio ?? -1));
       const available = ordered.filter(a => Number.isFinite(a.context?.ratio));
       const peak = available[0];
-      const names = new Map(agents.map(a => [a.id, sessionLabel(a)]));
+      const names = new Map(agents.map(a => [a.id, [ledgerName(a, team), a.realName, a.id].filter(Boolean).join(' · ')]));
       return h('section', { className: 'npl-context-ledger' },
         h('h4', null, '角色上下文'),
         h('small', null, `在岗会话 ${agents.length} · 可测窗口 ${available.length}`),
-        peak ? h('p', null, '占用最高 · ' + peak.name + ' · ' + Math.round(peak.context.ratio * 100) + '%') : null,
+        peak ? h('p', null, '占用最高 · ' + ledgerName(peak, team) + ' · ' + Math.round(peak.context.ratio * 100) + '%') : null,
         agents.length ? h('details', { className: 'npl-ledger-details', open: true }, h('summary', null, '按角色查看会话'), ordered.map(a => {
           const c = a.context;
           const parts = c?.breakdown;
@@ -858,7 +865,7 @@ window.__ModuleLoader__.load({
           const ratio = c?.ratio;
           const sharedName = agents.some(other => other.id !== a.id && other.name === a.name);
           return h('details', { key: a.id, className: 'npl-ledger-session' },
-            h('summary', null, h('span', null, [a.name, a.roleLabel].filter(Boolean).join(' · ')),
+            h('summary', null, h('span', null, ledgerName(a, team)),
               h('b', null, Number.isFinite(ratio) ? Math.round(ratio * 100) + '%' : '暂无读数'),
               sharedName ? h('small', { className: 'npl-session-id' }, (a.realName || a.id) + ' · ' + a.id.slice(-6)) : null),
             h('div', { className: 'npl-ledger-lines' },
@@ -882,9 +889,9 @@ window.__ModuleLoader__.load({
         })) : null);
     }
 
-    function FinancePanel({ report, scope, preview, agents, accountant }) {
+    function FinancePanel({ report, scope, preview, agents, team }) {
       return h('section', { id: 'npl-finance', className: 'npl-finance', tabIndex: -1, 'aria-label': '财务账本' },
-        h('h4', null, '财务账本' + (accountant ? ' · ' + accountant : '')),
+        h('h4', null, '财务账本' + (team?.finance?.name ? ' · ' + team.finance.name : '')),
         h('small', null, (preview ? '示例 · ' : '') + (scope ? baseName(scope) : '全部工作区') + ' · 模型费估算'),
         h('strong', { title: expenseAmount(report) }, expenseAmount(report, true)),
         report.unread ? h('small', null, report.unread + ' 个会话未读取') : null,
@@ -897,12 +904,12 @@ window.__ModuleLoader__.load({
             h('small', null, '官方调用按 2026-11-30 人民币价格及时段估算。' + (report.customRates ? '自定义路由采用配置费率。' : '') + '单独收费的工具另计。'),
             h('a', { href: 'https://platform.deepseek.com/usage', target: '_blank', rel: 'noopener noreferrer' }, '查看账户实扣账单'),
             h('a', { href: 'https://api-docs.deepseek.com/zh-cn/quick_start/pricing/', target: '_blank', rel: 'noopener noreferrer' }, '计价依据'))),
-        h(AgentExpenses, { report, agents }),
-        h(ContextLedger, { agents }));
+        h(AgentExpenses, { report, agents, team }),
+        h(ContextLedger, { agents, team }));
     }
 
     /** 按 agent 分摊：这是谁花的钱、谁的上下文快满了。 */
-    function AgentExpenses({ report, agents }) {
+    function AgentExpenses({ report, agents, team }) {
       const byId = new Map((report?.bySession || []).map(row => [row.id, row]));
       const rows = agents
         .map(agent => ({ agent, cost: byId.get(agent.id), ratio: agent.context?.ratio }))
@@ -915,10 +922,9 @@ window.__ModuleLoader__.load({
         h('summary', null, '按 agent 花费 · ' + rows.length + ' 位'),
         h('div', { className: 'npl-ledger-lines npl-agent-costs' },
           rows.map(({ agent, cost, ratio }) => h('div', { key: agent.id, className: 'npl-agent-cost' },
-            h('span', { className: 'npl-agent-cost-name' }, agent.name),
+            h('span', { className: 'npl-agent-cost-name' }, ledgerName(agent, team)),
             h('b', null, cost ? money(cost.low) : '—'),
             h('small', { className: 'npl-agent-cost-meta' }, [
-              agent.roleLabel,
               cost ? `${cost.priced} 次计价` : '未计价',
               Number.isFinite(ratio) ? `上下文 ${Math.round(ratio * 100)}%` : null,
             ].filter(Boolean).join(' · '))),
@@ -1862,7 +1868,7 @@ window.__ModuleLoader__.load({
           h(
             'aside',
             { className: 'npl-side' },
-            snap.finance ? h(FinancePanel, { agents: members, accountant: snap.team?.finance?.name, report: snap.finance, scope: snap.live?.scope, preview: props?.preview }) : null,
+            snap.finance ? h(FinancePanel, { agents: members, team: snap.team, report: snap.finance, scope: snap.live?.scope, preview: props?.preview }) : null,
             h('h4', { className: 'npl-side-h' }, '办公室事件'),
             events.length
               ? events.map((e) => h(EventItem, { key: e.id, event: e }))
