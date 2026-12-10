@@ -3,6 +3,7 @@
  *
  * 从 bridge.js 拆出来的第一批（bridge 只剩"订阅装配"）。
  * 这里全是纯函数 + 一个只读的 describe()，不写世界状态。
+ * @author willzh
  */
 
 /** 长 id 取尾 4 位；本来就是短名字（如 lead）原样用。 */
@@ -32,6 +33,19 @@ export const isPlaceholder = (name) =>
 /** 这几个 preset 是"哪套配置"，不是名字：拼上短 id 才分得清谁是谁。 */
 export const GENERIC_PRESETS = new Set(['standard', 'minimal', 'ptc', 'default', 'cordis']);
 
+// Sessions without a team role keep the same office name across seats and workspace filters.
+const guestFamilies = ['沈', '许', '陆', '宋', '温', '何', '梁', '周'];
+const guestGivenNames = ['星野', '知夏', '予安', '明川', '书宁', '亦舟', '南乔', '景行', '清和', '言初', '时雨'];
+export function guestName(sessionId) {
+  let hash = 2166136261;
+  for (const ch of String(sessionId)) hash = Math.imul(hash ^ ch.codePointAt(0), 16777619) >>> 0;
+  return guestFamilies[hash % guestFamilies.length] + guestGivenNames[Math.floor(hash / guestFamilies.length) % guestGivenNames.length];
+}
+
+export function characterName(id, hostName) {
+  return hostName && hostName !== 'office-dispatch' && !isPlaceholder(hostName) ? hostName : guestName(id);
+}
+
 /**
  * 认一个智能体。名字优先用"真实身份"，preset 只是兜底：
  *   1. `subagents.namesOf()` —— 子智能体的路径名（根是 lead），最像"这是谁"；
@@ -59,23 +73,28 @@ export function describe(ctx, agent) {
   } catch {
     /* 不是子智能体树的成员，正常 */
   }
+  let explicitName = name;
+  let sessionTitle;
   if (!name) {
     try {
       // 有的 harness/预览夹具只给 { header }，没有 id：补一个带 id 的壳再问标题
       const titleArg = session && typeof session.id === 'string' ? session : { id, header };
       const snapshot = ctx.get?.('sessionTitle')?.get?.(titleArg);
-      if (snapshot && typeof snapshot.title === 'string') name = snapshot.title;
+      if (snapshot && typeof snapshot.title === 'string') name = sessionTitle = snapshot.title;
     } catch {
       /* 标题还没生成 */
     }
   }
   if (!name) {
+    if (preset && !GENERIC_PRESETS.has(preset)) explicitName = preset;
     name = preset ? (GENERIC_PRESETS.has(preset) ? `${preset} ${shortId(id)}` : preset) : isSub ? `子智能体 ${shortId(id)}` : '主智能体';
   }
 
   return {
     id,
     name: String(name).slice(0, 16),
+    sessionTitle,
+    explicitName,
     preset,
     parent: header.parentSession ? String(header.parentSession) : undefined,
     cwd: typeof header.cwd === 'string' ? header.cwd : undefined,

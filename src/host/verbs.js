@@ -5,6 +5,7 @@
  * 这张表按本机真实的工具清单校准过；认不出来的落「鼓捣工具」，不编动作。
  *
  * 顺序即优先级：先匹配到的赢（例如 office_dispatch 先于 office_ 命中）。
+ * @author willzh
  */
 
 export const TOOL_VERBS = [

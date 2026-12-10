@@ -202,7 +202,8 @@ test('真实 agent 事件会进名册、进化办公室事件流', async () => {
   assert.equal(json.live.agents.length, 2);
   const root = json.live.agents.find((a) => a.id === 'sess-root');
   const child = json.live.agents.find((a) => a.id === 'sess-child');
-  assert.equal(root.name, '主智能体');
+  assert.equal(root.realName, '主智能体');
+  assert.notEqual(root.name, root.realName);
   assert.ok(['S1', 'S2', 'S3', 'S5', 'S6'].includes(root.station), '老板桌空着时员工坐员工桌');
   assert.equal(child.name, 'reviewer', '会话头的 agentPreset 就是工牌上的名字');
   assert.ok(['S1', 'S2', 'S3', 'S5', 'S6'].includes(child.station));
@@ -319,7 +320,9 @@ test('按工作区过滤：只看当前工作区，坐不下的站过道', async
   const sessions = { get: (id) => (cwdOf[id] ? { header: { id, cwd: cwdOf[id] } } : undefined) };
   // currentInitiator 模拟"正在跟你对话的就是 a1"：工具一调用，boss 座位和工作区范围都会跟着它走
   const agents = { list: () => Object.keys(cwdOf).map((id) => ({ id })), currentInitiator: () => ({ id: 'a1' }) };
-  const { ctx, tools, routes } = makeCtx({ services: { sessions, agents } });
+  const titles = { a1:'MOF知识图谱与大模型规划', a7:'DSH 插件下一步工作' };
+  const sessionTitle = { get:session => ({ title:titles[session.id] }) };
+  const { ctx, tools, routes } = makeCtx({ services: { sessions, agents, sessionTitle } });
   await apply(ctx, { seed: 4, storeDir: null });
 
   const state = routes.get('/api/dsh-napoli/state');
@@ -330,6 +333,7 @@ test('按工作区过滤：只看当前工作区，坐不下的站过道', async
   assert.equal(json.live.agents.length, 5);
   assert.equal(json.live.aisle.length, 3);
   assert.equal(json.live.workspaces.length, 2);
+  const names = new Map([...json.live.agents, ...json.live.aisle].map(a => [a.id, a.name]));
 
   // 调一次办公工具：a1 坐老板桌，范围收到 proj-a
   await tools.find((t) => t.name === 'office_status').execute({});
@@ -338,6 +342,13 @@ test('按工作区过滤：只看当前工作区，坐不下的站过道', async
   assert.equal(json.live.scoped, true);
   assert.equal(json.live.scope, '/w/proj-a');
   const all = [...json.live.agents, ...json.live.aisle];
+  for (const [id,title] of Object.entries(titles)) {
+    const member = all.find(a => a.id === id);
+    assert.equal(member.name, names.get(id));
+    assert.notEqual(member.name, title);
+    assert.equal(member.realName, title);
+    assert.equal(member.role, null);
+  }
   assert.ok(json.live.agents.some((a) => a.station === 'S0' && a.id === 'a1'), '对话中的 agent 坐老板桌');
   assert.equal(all.length, 7, 'proj-b 的人被过滤掉了');
   assert.ok(!all.some((a) => a.id === 'b1'), '另一个工作区的人不该出现');
@@ -940,7 +951,7 @@ test('没有世界时快照字段也要齐全（页面直接读 .length 不炸�
   assert.equal(snap.available, false);
 });
 
-test('工位显示的是岗位上固定的人名，不是子会话名', async () => {
+test('具名子 Agent 使用自己的名字并保留岗位', async () => {
   const sessions = { get: (id) => ({ header: { id, cwd: '/w/p', origin: 'subagent', parentSession: 'root' } }) };
   const agents = { list: () => [{ id: 'root' }], get: (id) => (id ? { id } : undefined), currentInitiator: () => ({ id: 'root' }) };
   const subagents = { getProvider: () => ({ name: 'spawn' }), startActivation: async () => ({ childId: 'kid-p' }) };
@@ -955,8 +966,9 @@ test('工位显示的是岗位上固定的人名，不是子会话名', async ()
 
   const { json } = await callRoute(routes.get('/api/dsh-napoli/state'));
   const seat = json.live.agents.find((a) => a.id === 'kid-p');
-  assert.equal(seat.name, '朱莉娅', '工位上是这个岗位固定的人');
-  assert.equal(seat.realName, 'qa-session-xyz', '真实会话名放在详情里');
+  assert.equal(seat.name, 'qa-session-xyz');
+  assert.equal(seat.role, 'qa');
+  assert.equal(seat.hostName, 'qa-session-xyz');
 });
 
 test('执行中的测试岗跨工具与轮次固定在 S5，结束后进入待命状态', async () => {
@@ -1080,4 +1092,61 @@ test('技能库没有独立岗位：挂在产品运营名下，派活人设里�
   assert.match(TEAM.growth.output, /技能使用报告/);
   assert.match(personaOf('growth'), /技能库/, '派 growth 的活时，人设自动带上技能职责');
   assert.equal(inferTeam('清理没人用的技能'), 'growth', '技能相关任务会路由到运营');
+});
+
+test('工作区目录按原始对话归集同名 Agent，历史成员不占工位', async () => {
+  const p = '/office';
+  const nested = '/office/child';
+  const records = [
+    { header:{ id:'root', cwd:p }, events:[
+      { type:'session/title', data:{ title:'办公室演示' } },
+      ...['kid-a', 'kid-b'].map(childId => ({ type:'subagent/catalog', data:{ childId, name:'office-dispatch', label:'代码统计' } })),
+    ] },
+    { header:{ id:'other', cwd:nested }, events:[] },
+    { header:{ id:'old', cwd:p, origin:'subagent', parentSession:'kid-a' }, events:[] },
+  ];
+  const rows = records.slice(0, 2).map(({ header, events }) => ({ header, seq:events.length, inheritedEventCount:0, eventAt:i => events[i] }));
+  const archived = records[2];
+  const services = {
+    workspaceRegistry:{ list:() => [
+      { path:p, title:'全部门', sessionIds:['root'] },
+      { path:nested, title:'远程设计', sessionIds:['other'] },
+      { path:'/empty', title:'空项目', sessionIds:[] },
+    ] },
+    sessions:{ list:() => rows, get:id => rows.find(r => r.header.id === id) },
+    agents:{ list:() => ['root','kid-a','other'].map(id => ({ id })) },
+    subagents:{ getProvider:() => ({ name:'spawn' }), startActivation:() => assert.fail('不能借用其他项目的父 Agent') },
+    sessionPersistence:{ list:async () => [archived], open:async () => ({
+      inheritedEventCount:0, read:async () => ({ events:[] }), close:async () => {},
+    }) },
+  };
+  const { ctx, routes } = makeCtx({ services });
+  await apply(ctx, { storeDir:null });
+  const state = routes.get('/api/dsh-napoli/state');
+  await callRoute(state);
+  const { json:all } = await callRoute(state);
+  assert.equal(all.projects.length, 3);
+  assert.deepEqual(all.live.workspaces.map(w => [w.title, w.count]), [['全部门',2],['远程设计',1],['空项目',0]]);
+  const directory = all.projects.find(w => w.path === p).conversations;
+  assert.equal(directory.length, 1);
+  assert.equal(directory[0].title, '办公室演示');
+  const agents = directory[0].agents;
+  assert.equal(agents.length, 4);
+  assert.equal(agents.find(a => a.id === 'old').parent, 'kid-a');
+  const peers = agents.filter(a => a.hostName === 'office-dispatch');
+  assert.equal(peers.length, 2);
+  assert.notEqual(peers[0].name, peers[1].name);
+  const { json:one } = await callRoute(state, { url:state.path + '?workspace=/office' });
+  assert.deepEqual(one.projects.map(project => project.title), ['全部门']);
+  assert.deepEqual(one.live.agents.map(a => a.id).sort(), ['kid-a','root']);
+  assert.equal(one.live.agents.find(a => a.id === 'kid-a').name, peers.find(a => a.id === 'kid-a').name);
+  assert.equal(one.live.agents[0].conversationTitle, '办公室演示');
+  const { json:empty } = await callRoute(state, { url:state.path + '?workspace=/empty' });
+  assert.equal(empty.live.agents.length, 0);
+  assert.equal(empty.projects[0].conversations.length, 0);
+  assert.deepEqual(empty.live.workspaces.find(w => w.path === p).chatLinks,
+    [{ id:'root', title:'办公室演示', canOpen:true }]);
+  const dispatch = await callRoute(routes.get('/api/dsh-napoli/act'), { method:'POST',
+    body:{ kind:'dispatch', workspace:'/empty', prompt:'检查本项目' } });
+  assert.equal(dispatch.json.error, 'no-live-agent');
 });

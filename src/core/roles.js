@@ -1,3 +1,4 @@
+// @author willzh
 import { TEAM } from './team.js';
 
 /**

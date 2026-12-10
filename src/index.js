@@ -7,11 +7,13 @@
  *   3. 注册 /state 给侧边栏页面；/act 留作下一步"真实派活"的入口，模拟层已下线。
  *
  * 模拟时间轮、假工单、8 个社交原语都不再注册 —— 工单现在是子智能体的真实任务。
+ * @author willzh
  */
 
 import { createWorld, turnClock } from './core/world.js';
 import { contextText } from './host/context.js';
 import { createFinance, financeText } from './host/finance.js';
+import { workspaceRegistry, scopeMatcher, officeDirectory } from './host/directory.js';
 import { TEAM } from './core/team.js';
 import { roleCard, DISPATCH_ROLES } from './core/roles.js';
 import { dispatchWork } from './host/dispatch.js';
@@ -22,7 +24,7 @@ import { createWorkStore, reconcileOpenWork } from './host/storage.js';
 import { createSkillLibrary } from './host/skills.js';
 import { fileURLToPath } from 'node:url';
 import { mountBridge } from './host/bridge.js';
-import { liveSnapshot, seatBoss, setWorkspaceFocus, eventInScope, scopedTickets, ticketWorkspace, restoreTicketWorkspaces } from './host/roster.js';
+import { liveSnapshot, seatBoss, setWorkspaceFocus, inWorkspace, scopedTickets, ticketWorkspace, restoreTicketWorkspaces } from './host/roster.js';
 import { serializeWork, hydrateWork } from './host/work.js';
 
 export const name = 'dsh-napoli';
@@ -47,13 +49,32 @@ const textOut = () => ({
 const now = (world) => world.meta.day > 1 ? `${world.meta.day} 日 ${turnClock(world.meta.turn)}` : turnClock(world.meta.turn);
 
 /** 页面快照：只下发展示需要的字段，不把整个世界（含 rng 函数、bonds 历史）丢给浏览器。 */
-function snapshot(world, finance, workspace = world.live?.workspace ?? null) {
+function officeState(ctx, world, finance, workspace = world.live?.workspace ?? null) {
+  const registered = workspaceRegistry(ctx);
+  const matches = scopeMatcher(registered, workspace);
+  const cost = finance.report(workspace, matches);
+  const directory = officeDirectory(registered, world, finance.sessionRecords(), matches);
+  const live = liveSnapshot(world, workspace, true, entry => matches(directory.members.get(entry.id)?.project.path));
+  live.workspaces = directory.workspaces;
+  for (const member of [...live.agents, ...live.aisle]) {
+    const info = directory.members.get(member.id);
+    member.name = info.agent.name;
+    member.hostName = info.agent.hostName;
+    member.agentLabel = info.agent.label;
+    member.projectTitle = info.project.title;
+    member.conversationTitle = info.conversation.title;
+    member.parent = info.agent.parent;
+    member.isSubagent = info.agent.isSubagent;
+    info.agent.role = member.role;
+    info.agent.status = member.status;
+  }
   return {
     ok: true,
     officeLayout,
     storage: world.storage ?? null,
     team: TEAM,
-    finance: finance.report(workspace),
+    finance: cost,
+    projects: directory.projects,
     meta: {
       day: world.meta.day,
       turn: world.meta.turn,
@@ -84,7 +105,7 @@ function snapshot(world, finance, workspace = world.live?.workspace ?? null) {
       attentionUsed: e.attentionUsed,
       attentionMax: e.attentionMax,
     })),
-    tickets: scopedTickets(world, workspace).map((t) => ({
+    tickets: Object.values(world.tickets).filter(t => matches(ticketWorkspace(world, t))).map((t) => ({
       id: t.id,
       title: t.title,
       spec: t.spec ?? '',
@@ -105,8 +126,8 @@ function snapshot(world, finance, workspace = world.live?.workspace ?? null) {
       lastAction: t.lastAction ?? '',
     })),
     // 在岗的真实智能体（没有 agents 服务的 profile 里 available=false，页面就不画这块）
-    live: liveSnapshot(world, workspace),
-    events: world.events.filter((e) => eventInScope(world, e, workspace)).slice(-28).map((e) => ({
+    live,
+    events: world.events.filter((e) => !e.cwd || matches(e.cwd)).slice(-28).map((e) => ({
       id: e.id,
       day: e.day,
       clock: e.clock,
@@ -149,6 +170,7 @@ export async function apply(ctx, config = {}) {
   const world = createWorld({ seed: config.seed ?? 20261129 });
 
   const finance = createFinance(ctx, config.financeRates);
+  const snapshot = workspace => officeState(ctx, world, finance, workspace);
   const skillLibrary = createSkillLibrary(ctx, world);
 
   // 工单落盘：工单是真实的活，不能因为插件重载就消失。
@@ -176,7 +198,11 @@ export async function apply(ctx, config = {}) {
       // 办公室跟着对话所在的工作区走：你在哪个项目里跟它说话，就只看那个项目
       const session = ctx.get?.('sessions')?.get?.(initiator.id);
       const cwd = session?.header?.cwd;
-      if (typeof cwd === 'string' && cwd) setWorkspaceFocus(world, cwd);
+      if (typeof cwd === 'string' && cwd) {
+        const roots = workspaceRegistry(ctx).filter(ws => inWorkspace(cwd, ws.path));
+        roots.sort((a, b) => b.path.length - a.path.length);
+        setWorkspaceFocus(world, roots[0]?.path || cwd);
+      }
     } catch {
       /* 没有 agents 服务：不影响其他功能 */
     }
@@ -434,7 +460,7 @@ export async function apply(ctx, config = {}) {
           } catch {
             /* 解析失败就用当前焦点 */
           }
-          sendJson(response, 200, snapshot(world, finance, workspace));
+          sendJson(response, 200, snapshot(workspace));
         },
       }),
     'dsh-napoli: state route',
@@ -471,19 +497,19 @@ export async function apply(ctx, config = {}) {
               return;
             }
             const ticketId = result.ticketId ?? null;
-            sendJson(response, 200, { ok: true, childId: result.childId, ticketId, state: snapshot(world, finance, workspace) });
+            sendJson(response, 200, { ok: true, childId: result.childId, ticketId, state: snapshot(workspace) });
             return;
           }
 
           if (body?.kind === 'say') {
             const result = await sayTo(ctx, world, { workspace, target: body.target, text: body.text });
-            sendJson(response, result.ok ? 200 : 400, { ...result, state: snapshot(world, finance, workspace) });
+            sendJson(response, result.ok ? 200 : 400, { ...result, state: snapshot(workspace) });
             return;
           }
 
           if (body?.kind === 'interrupt') {
             const result = interruptAgent(ctx, world, { workspace, target: body.target });
-            sendJson(response, result.ok ? 200 : 400, { ...result, state: snapshot(world, finance, workspace) });
+            sendJson(response, result.ok ? 200 : 400, { ...result, state: snapshot(workspace) });
             return;
           }
 
@@ -493,7 +519,7 @@ export async function apply(ctx, config = {}) {
               target: body.target,
               note: body.note,
             });
-            sendJson(response, result.ok ? 200 : 400, { ...result, state: snapshot(world, finance, workspace) });
+            sendJson(response, result.ok ? 200 : 400, { ...result, state: snapshot(workspace) });
             return;
           }
 
@@ -503,7 +529,7 @@ export async function apply(ctx, config = {}) {
               reason: body.reason, reviewVersion: body.reviewVersion,
             });
             const status = result.ok ? 200 : ['stale-review', 'review-pending'].includes(result.error) ? 409 : 400;
-            sendJson(response, status, { ...result, state: snapshot(world, finance, workspace) });
+            sendJson(response, status, { ...result, state: snapshot(workspace) });
             return;
           }
 
@@ -515,7 +541,7 @@ export async function apply(ctx, config = {}) {
               world.live.seatsByWorkspace = {};
             }
             persist();
-            sendJson(response, 200, { ok: true, state: snapshot(world, finance, workspace) });
+            sendJson(response, 200, { ok: true, state: snapshot(workspace) });
             return;
           }
 

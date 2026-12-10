@@ -1,3 +1,4 @@
+// @author willzh
 // DSH projections supply current capacity, estimated composition and cumulative usage.
 // Only numeric history is retained here, never session messages or tool payloads.
 const historyCache = new WeakMap();

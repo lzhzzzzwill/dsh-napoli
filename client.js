@@ -9,6 +9,7 @@
  *   main (key: dsh-napoli) -> 页面本体
  *
  * 数据来自 Host 半侧注册的 /api/dsh-napoli/{state,act}，同源 fetch，轮询 2s。
+ * @author willzh
  */
 window.__ModuleLoader__.load({
   id: 'dsh-napoli',
@@ -37,7 +38,16 @@ window.__ModuleLoader__.load({
       .npl-btn-mini{padding:3px 9px;font-size:11px;flex:none}
       .npl-btn-primary{border-color:transparent;background:var(--dsw-alias-brand-primary);color:#fff}
       .npl-btn-primary:hover:not(:disabled){filter:brightness(1.08);background:var(--dsw-alias-brand-primary)}
-      .npl-scope{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:0 20px 9px;flex:none}
+      .npl-scope{margin:6px 20px;padding:4px 10px;border:1px solid #dcd4be;border-radius:5px;flex:none}
+      .npl-scope summary{padding:4px 0;cursor:pointer;overflow-wrap:anywhere}
+      .npl-scope>summary{font-weight:600}
+      .npl-scope form{max-height:30vh;overflow:auto;padding:2px 0 5px}
+      .npl-scope-actions{display:flex;gap:6px;padding:4px 0}
+      .npl-workspace{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:8px;padding:4px 0;border-top:1px solid #e2dcca}
+      .npl-workspace ul{margin:0 0 4px 14px;padding:0 0 0 12px;border-left:2px solid #cbd8ce;list-style:none}
+      .npl-workspace li{padding:3px 0;overflow-wrap:anywhere}
+      .npl-chat-link{font:inherit;color:#35656c;background:none;border:0;padding:0;cursor:pointer;text-align:left;overflow-wrap:anywhere}
+      .npl-chat-link:hover{text-decoration:underline}
       .npl-btn-on{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
       .npl-live-h{font-size:11px;letter-spacing:.5px;color:var(--dsw-alias-label-secondary)}
       .npl-live-dot{width:6px;height:6px;border-radius:50%;display:inline-block;flex:none}
@@ -69,7 +79,6 @@ window.__ModuleLoader__.load({
       .npl-head{padding:14px 20px;gap:10px}
       .npl-title{display:flex;align-items:center;gap:10px;font-size:18px}
       .npl-brand{display:inline-grid;place-items:center;background:#36564a;color:#f2e5bf;width:34px;height:34px;border-radius:9px}
-      .npl-scope{padding-top:9px}
       .npl-main{padding-top:12px}
       .npl-cell,.npl-figure{position:absolute;width:0;height:0}
       .npl-figure .npl-sprite,.npl-nameplate,.npl-action,.npl-speech{position:absolute;display:block}
@@ -162,7 +171,20 @@ window.__ModuleLoader__.load({
       .npl-floor .npl-figure[data-upper="true"] .npl-inspector{top:3.6cqw;bottom:auto}
       .npl-floor .npl-figure .npl-nameplate,.npl-floor .npl-figure .npl-action{transform:translateX(-50%)}
       .npl-skill-person{position:absolute;z-index:4;width:5.6cqw;aspect-ratio:1;transform:translate(-50%,-94%);display:block}
+      .npl-library{position:absolute;inset:0;pointer-events:none}
+      .npl-library>summary{list-style:none;outline:none}
+      .npl-library>summary::-webkit-details-marker{display:none}
+      .npl-library>summary :is(.npl-skill-person,.npl-skill-pin){cursor:pointer;pointer-events:auto}
+      .npl-library>summary:focus-visible :is(.npl-skill-person,.npl-skill-pin){outline:2px solid #2864b4;outline-offset:2px}
+      .npl-library .npl-inspector{z-index:7;pointer-events:auto;width:min(225px,46cqw);box-sizing:border-box;max-width:none;max-height:34cqw;overflow:auto;bottom:auto;margin-left:max(7cqw,52px);transform:translateY(-50%)}
+      .npl-skill-person[data-patrol]{animation:npl-library-walk 5s linear infinite}
+      @keyframes npl-library-walk{0%,100%{left:var(--home-x);top:var(--home-y)}50%{left:var(--end-x);top:var(--end-y)}}
       .npl-skill-person .npl-sprite{display:grid;place-items:center;width:100%;height:100%;image-rendering:pixelated;animation:npl-frames var(--frame-dur) steps(4,jump-none) infinite}
+      .npl-skill-person[data-patrol] .npl-sprite{animation:npl-frames var(--frame-dur) steps(4,jump-none) infinite,npl-library-turn 5s steps(1,end) infinite}
+      @keyframes npl-library-turn{0%,100%{transform:scaleX(-1)}50%{transform:scaleX(1)}}
+      .npl-skill-person:is(:hover,[data-reading]),.npl-library[open] .npl-skill-person,.npl-library>summary:focus-visible .npl-skill-person{animation-play-state:paused}
+      .npl-skill-person:hover .npl-sprite,.npl-library>summary:focus-visible .npl-skill-person:not([data-reading]) .npl-sprite,.npl-library[open] .npl-skill-person:not([data-reading]) .npl-sprite{animation-play-state:paused}
+      .npl-skill-person[data-reading] .npl-sprite{animation-play-state:running,paused}
       .npl-skill-pin{display:flex;gap:6px;align-items:center;padding:3px 7px;border:1px solid #54767a;border-radius:3px;background:#faf0cd;color:#344e52;box-shadow:1px 2px #6a7e6b55;text-decoration:none;font-size:clamp(10px,1.2cqw,13px)}
       .npl-skill-pin i{width:6px;height:6px;background:#8d7750}
       .npl-skill-pin[data-recent=true] i{background:#408770;box-shadow:0 0 6px 2px #a3bf83;animation:npl-instrument 1.4s steps(3) infinite}
@@ -177,7 +199,7 @@ window.__ModuleLoader__.load({
       .npl-skill-list summary{cursor:pointer;color:#365e63}
       .npl-skill-list small{margin-left:8px;color:#635a43;font-size:11px}
       .npl-skill-list p{margin:5px 0 5px 13px}
-      @media(prefers-reduced-motion:reduce){.npl-skill-person .npl-sprite,.npl-skill-pin[data-recent=true] i{animation:none}}
+      @media(prefers-reduced-motion:reduce){.npl-skill-person[data-patrol],.npl-skill-person .npl-sprite,.npl-skill-person[data-patrol] .npl-sprite,.npl-skill-pin[data-recent=true] i{animation:none}}
       .npl-floor :is(.npl-cell,.npl-figure) .npl-inspector{transform:translateX(clamp(calc(4px - var(--anchor-x)),-50%,calc(100cqw - var(--anchor-x) - 100% - 4px)))}
       .npl-equipment{position:absolute;transform:translate(-50%,-50%);width:.62cqw;height:.34cqw;background:var(--lamp-color);box-shadow:0 0 .6cqw .2cqw var(--lamp-color);animation:npl-instrument 1.4s steps(3) infinite;pointer-events:none}
       @keyframes npl-instrument{0%,100%{opacity:.3}50%{opacity:1}}
@@ -202,6 +224,12 @@ window.__ModuleLoader__.load({
       .npl-finance strong{font-size:16px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
       .npl-finance small{font-size:11px;color:#606d63}
       .npl-finance a,.npl-inspector a{color:#256f74}
+      .npl-projects{margin:0 20px 8px;padding:5px 10px;background:#fffaef;border:1px solid #dcd4be;border-radius:5px;max-height:32vh;overflow:auto;flex:none}
+      .npl-projects summary{cursor:pointer;padding:4px 0;font-weight:600}
+      .npl-projects details{margin-left:12px;border-left:2px solid #cbd8ce;padding-left:9px}
+      .npl-projects ul{margin:3px 0 8px;padding:0;list-style:none}
+      .npl-projects li{display:flex;flex-wrap:wrap;align-items:baseline;gap:3px 9px;padding:3px 0}
+      .npl-projects small,.npl-projects code{color:#586965;font-size:11px}
       .npl-directory{margin-top:10px;border:1px solid #cfcbb4;border-radius:5px;background:#fffaec}
       .npl-directory summary{padding:7px 12px;cursor:pointer;color:#3a6267;font-weight:600}
       .npl-directory>div{display:grid;grid-template-columns:minmax(105px,.55fr) 1.8fr;gap:2px 12px;margin:0 12px;padding:7px 0;border-top:1px solid #e2dcca;font-size:12px}
@@ -227,6 +255,20 @@ window.__ModuleLoader__.load({
       .npl-attention-group>summary,.npl-ticket-history>summary{cursor:pointer;font-weight:550}
       .npl-attention-items{display:flex;flex-wrap:wrap;gap:4px;padding:5px 0}
       .npl-attention-items .npl-btn{white-space:normal;text-align:left}
+      .npl-attention .npl-btn{display:inline-flex;align-items:center;gap:5px;white-space:normal;text-align:left}
+      .npl-signal{display:inline-grid;place-items:center;box-sizing:border-box;width:16px;height:16px;background:#624b39;color:#fff8e8;border:1px solid #fff2ce;border-radius:3px;font:bold 11px/1 system-ui;vertical-align:middle;flex:none}
+      .npl-signal[data-signal=reply]{background:#8a531e;border-radius:7px 7px 7px 0}
+      .npl-signal[data-signal=review]{background:#326c65;border-radius:1px}
+      .npl-signal[data-signal=blocked]{background:#913f36;border-radius:50%}
+      .npl-signal[data-signal=returned]{background:#66507c}
+      .npl-signals{display:inline-flex;gap:1px}
+      .npl-floor .npl-signals{position:absolute;bottom:100%;left:50%;transform:translateX(-50%)}
+      .npl-map-viewport[data-label-level=overview] .npl-figure:has(.npl-signals):not(:hover,:focus-within,[open],[data-npl-selected]) .npl-speech{display:none}
+      .npl-figure[data-npl-selected] .npl-sprite{outline:2px solid #246259;outline-offset:-2px;border-radius:4px}
+      .npl-floor .npl-figure[data-npl-selected] .npl-nameplate{visibility:visible;left:50%;top:calc(100% + .3cqw)}
+      .npl-floor .npl-figure:is([open],[data-npl-selected]) .npl-action{visibility:visible;left:50%;top:calc(100% + .3cqw + 1.9em);background:#fff5df;padding:0 4px;border-radius:2px}
+      .npl-map-viewport[data-label-level=overview] .npl-cell:not(:hover,:focus-within,[open])>summary{padding:5px;border-radius:50%;gap:0}
+      .npl-map-viewport[data-label-level=overview] .npl-cell:not(:hover,:focus-within,[open]) .npl-role-label{display:none}
       .npl-delivery,.npl-review,.npl-ticket-history{border-top:1px solid #ded5be;padding-top:7px;margin-top:2px}
       .npl-delivery{display:grid;gap:5px}.npl-ticket-controls{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
       .npl-review .npl-input{flex:1 1 14em;min-width:0}.npl-review-error{color:#9a302d}
@@ -341,6 +383,7 @@ window.__ModuleLoader__.load({
         viewport.style.setProperty('--npl-pan-x', Math.round(panX * 10) / 10 + 'px');
         viewport.style.setProperty('--npl-pan-y', Math.round(panY * 10) / 10 + 'px');
         viewport.setAttribute('data-cam-zoom', String(zoom));
+        viewport.setAttribute('data-label-level', zoom > 1.05 ? 'roles' : 'overview');
         if (zoomReadout) zoomReadout.textContent = Math.round(zoom * 100) + '%';
       };
       // 以 (anchorX, anchorY)（相对视口中心）为锚点缩放，滚轮缩放时指针下的点不动。
@@ -567,7 +610,7 @@ window.__ModuleLoader__.load({
 
     function SessionWork({ agent, tickets = [], label }) {
       return h('div', { className: 'npl-session-work' },
-        h('span', { title: agent.id }, '当前会话 · ' + (agent.realName || agent.name || agent.id)),
+        h('span', { title: agent.id }, '当前会话 · ' + (agent.conversationTitle || agent.realName || agent.name || agent.id)),
         h('small', null, [label, agent.deviceActive && agent.tool].filter(Boolean).join(' · ')),
         tickets.length ? tickets.map(t => h('span', { key: t.id }, '在做 · ' + t.id + ' · ' + t.title))
           : h('small', null, '暂无在做工单'));
@@ -595,6 +638,9 @@ window.__ModuleLoader__.load({
         if (restoreFocus) node.querySelector(':scope > summary')?.focus({ preventScroll: true });
       };
       const onClick = event => {
+        if (event.target?.closest?.('.npl-map')) {
+          for (const figure of root.querySelectorAll('[data-npl-selected]')) figure.removeAttribute('data-npl-selected');
+        }
         const target = event.target?.closest?.('.npl-inspector-close');
         const card = target?.closest(selector);
         if (!card) return;
@@ -626,7 +672,7 @@ window.__ModuleLoader__.load({
       };
     }
 
-    function AgentFigure({ agent, spot, tickets, memory, inAisle, upperRow, rest, route, atlas }) {
+    function AgentFigure({ agent, spot, tickets, memory, signals, inAisle, upperRow, rest, route, atlas }) {
       const workingTicket = Boolean(tickets?.length);
       const pose = rest?.pose ?? spritePose(agent, workingTicket);
       const label = rest?.label ?? activity(agent, workingTicket);
@@ -646,8 +692,10 @@ window.__ModuleLoader__.load({
         'data-busy': agent.status === 'running' || (workingTicket && agent.status !== 'blocked') ? 'true' : undefined,
         'data-location': location,
         'data-upper': upperRow ? 'true' : undefined },
-        h('summary', { title: agent.name + ' · ' + label, 'aria-label': agent.name + '，' + label + '，查看详情' },
+        h('summary', { title: [agent.name, label, ...signals.map(s => s.title)].join(' · '),
+          'aria-label': [agent.name, label, ...signals.map(s => s.title), '查看详情'].join('，') },
           h(Sprite, { agent, pose, atlas }),
+          signals.length ? h('span', { className:'npl-signals' }, signals.map(s => h(Signal, { key:s.code, group:s }))) : null,
           bubble ? h('span', { className: 'npl-speech' }, bubble) : null,
           h('span', { className: 'npl-nameplate' },
             h('b', null, place), h('span', null, agent.name)),
@@ -655,7 +703,10 @@ window.__ModuleLoader__.load({
         h('div', { className: 'npl-inspector' },
           h(CloseDetailsButton),
           h('div', { className: 'npl-identity' }, h(Sprite, { agent, pose: 'idle', portrait: true, atlas }), h('strong', null, agent.name)),
-          h('span', null, [place, agent.roleLabel, agent.parent ? '子智能体' : '主智能体', agent.preset].filter(Boolean).join(' · ')),
+          h('span', null, [place, agent.roleLabel, agent.isSubagent || agent.parent ? '子 Agent' : '对话主 Agent', '＃' + agent.id.slice(-6)].filter(Boolean).join(' · ')),
+          agent.projectTitle ? h('span', null, '工作区 · ' + agent.projectTitle) : null,
+          agent.hostName && agent.hostName !== agent.name ? h('span', null, 'Agent 名称 · ' + agent.hostName) : null,
+          agent.agentLabel && agent.agentLabel !== agent.hostName ? h('span', null, 'Agent 标签 · ' + agent.agentLabel) : null,
           h(SessionWork, { agent, tickets, label }),
           agent.parent ? h('span', null, '上级 · ' + agent.parent) : null,
           memory ? h(RoleHistory, { memory }) : null,
@@ -668,9 +719,12 @@ window.__ModuleLoader__.load({
     }
 
     // The PNG generator and the actor layer share one tile coordinate system.
-    function project(layout, [x, y, z = 0]) {
-      return [(layout.origin[0] + 2 * (x - y)) * 100 / layout.size[0],
-        (layout.origin[1] + x + y - z) * 100 / layout.size[1]];
+    function floorPixels(layout, [x, y, z = 0]) {
+      return [layout.origin[0] + 2 * (x - y), layout.origin[1] + x + y - z];
+    }
+    function project(layout, foot) {
+      const [x, y] = floorPixels(layout, foot);
+      return [x * 100 / layout.size[0], y * 100 / layout.size[1]];
     }
     const position = ([x, y]) => ({ left: x + '%', top: y + '%' });
     const breaks = {
@@ -682,17 +736,33 @@ window.__ModuleLoader__.load({
     function planBreaks(members, layout, working, previous, now = Date.now(), random = Math.random) {
       const idle = members.filter(a => a.status === 'idle' && !a.action && !a.deviceActive && !working.has(a.id));
       const plan = new Map();
-      const occupied = new Set();
+      // A 40 px sprite on the 600 px floor covers more than its isometric foot tile.
+      // Reserve desks first so a member returning to work takes priority over a visitor.
+      const occupied = new Map();
+      const spriteSize = layout.size[0] / 15;
+      for (const agent of members) {
+        const desk = layout.stations[agent.station];
+        if (desk) occupied.set(agent.id, floorPixels(layout, desk.foot));
+      }
+      const available = (id, foot) => {
+        const [x, y] = floorPixels(layout, foot);
+        for (const [owner, [ox, oy]] of occupied) {
+          if (owner !== id && Math.abs(x - ox) < spriteSize && Math.abs(y - oy) < spriteSize) return false;
+        }
+        return true;
+      };
       const counts = { desk: 0, meeting: 0, pantry: 0 };
       const pick = items => items[Math.floor(random() * items.length)];
       const reserve = (id, visit) => {
         plan.set(id, visit);
-        occupied.add(visit.foot.join(','));
+        occupied.set(id, floorPixels(layout, visit.foot));
         counts[visit.area]++;
       };
       for (const a of idle) {
         const old = previous.get(a.id);
-        if (old && old.until > now && old.station === a.station) reserve(a.id, old);
+        if (!old || old.until <= now || old.station !== a.station) continue;
+        const places = old.area === 'desk' ? [layout.stations[a.station]?.foot] : layout.zones?.[old.area]?.places;
+        if (places?.some(p => p && String(p) === String(old.foot)) && available(a.id, old.foot)) reserve(a.id, old);
       }
       // Give members without a desk first choice of the limited shared seats.
       const waiting = idle.filter(a => !plan.has(a.id)).sort((a,b) =>
@@ -703,7 +773,7 @@ window.__ModuleLoader__.load({
           desk: layout.stations[a.station] ? [layout.stations[a.station].foot] : [],
           pantry: layout.zones?.pantry?.places ?? [],
         };
-        for (const area of Object.keys(options)) options[area] = options[area].filter(p => !occupied.has(p.join(',')));
+        for (const area of Object.keys(options)) options[area] = options[area].filter(p => available(a.id, p));
         const areas = Object.keys(options).filter(area => options[area].length);
         if (!areas.length) continue;
         const other = areas.filter(area => area !== previous.get(a.id)?.area);
@@ -856,8 +926,8 @@ window.__ModuleLoader__.load({
         h('small', null, '按会话累计；未计价调用不计入金额（多为第三方路由未配置费率）。'));
     }
 
-    // 技能库没有独立岗位：由「产品运营」兼任（所以人型用运营那位，派活用 role: growth）。
-    const librarian = { id: 'napoli-librarian', name: '技能管理员', role: 'growth', also: '产品运营兼任' };
+    // 技能库没有独立岗位：复用运营岗的角色造型（人型用运营那位，派活用 role: growth）。
+    const librarian = { id: 'napoli-librarian', name: '技能管理员', role: 'growth' };
     const skillSources = new Map([
       ['project-dsh', '项目 · DSH'], ['project-agents', '项目 · Agents'], ['runtime', '插件注册'],
       ['user-dsh', '个人 · DSH'], ['user-agents', '个人 · Agents'], ['bundled', '内置'], ['custom', '自定义目录'],
@@ -870,17 +940,28 @@ window.__ModuleLoader__.load({
       return '其他';
     }
 
-    function SkillStation({ layout, atlas, skills }) {
+    function SkillStation({ layout, atlas, skills, managerName }) {
       const spot = layout.skillLibrary;
       const recent = Boolean(skills?.recentAt && Date.now() - skills.recentAt < 12000);
       const status = skills?.status;
       const count = status === 'ready' || status === 'partial' ? ' · ' + skills.items.length + ' 项' : '';
-      return h(React.Fragment, null,
-        h('a', { className: 'npl-skill-person', style: position(project(layout, spot.foot)),
-          href: '#npl-skills', title: '技能管理员（产品运营兼任）', 'aria-label': '技能管理员（产品运营兼任）· 打开技能清单' },
-          atlas && skills ? h(Sprite, { agent: librarian, pose: recent ? 'reading' : 'idle', atlas }) : null),
-        h('a', { className: 'npl-pin npl-skill-pin', style: position(project(layout, spot.pin)), href: '#npl-skills',
-          'data-recent': recent ? 'true' : undefined }, h('i', { 'aria-hidden': 'true' }), '技能库' + count));
+      const home = position(project(layout, spot.foot));
+      const end = spot.walkTo && position(project(layout, spot.walkTo));
+      const pin = position(project(layout, spot.pin));
+      return h('details', { className:'npl-library', id:'npl-skill-station', 'data-npl-inspector':'map' },
+        h('summary', { 'aria-label':[managerName, '技能管理员', '技能库' + count].filter(Boolean).join(' · '),
+          title:[managerName, '技能管理员'].filter(Boolean).join(' · ') },
+        h('span', { className: 'npl-skill-person', 'data-patrol': end && atlas && skills ? 'true' : undefined,
+          'data-reading': recent ? 'true' : undefined,
+          style: { ...home, ...(end && { '--home-x':home.left, '--home-y':home.top, '--end-x':end.left, '--end-y':end.top }) } },
+          atlas && skills ? h(Sprite, { agent: librarian, pose: recent ? 'reading' : end ? 'walk' : 'idle', atlas }) : null),
+        h('span', { className: 'npl-pin npl-skill-pin', style:pin,
+          'data-recent': recent ? 'true' : undefined }, h('i', { 'aria-hidden': 'true' }), '技能库' + count)),
+        h('div', { className:'npl-inspector', style:pin },
+          h(CloseDetailsButton, { label:'关闭技能库详情' }), h('strong', null, '技能库' + count),
+          h('span', null, ['管理员', managerName].filter(Boolean).join(' · ')),
+          skills?.recentAt ? h('small', null, '最近加载 · ' + new Date(skills.recentAt).toLocaleString('zh-CN')) : null,
+          h('a', { href:'#npl-skills' }, '查看完整技能清单')));
     }
 
     function SkillCatalog({ skills, workspace, preview }) {
@@ -900,7 +981,7 @@ window.__ModuleLoader__.load({
         return '调用权限未知';
       };
       return h('details', { id: 'npl-skills', className: 'npl-skill-catalog', 'data-npl-inspector': 'inline' },
-        h('summary', null, '技能管理员 · Skills 清单（产品运营兼任）'),
+        h('summary', null, '技能管理员 · Skills 清单'),
         h('div', { className: 'npl-skill-content' },
           h(CloseDetailsButton, { label: '关闭技能清单' }),
           h('small', null, preview ? '示例目录' : workspace ? baseName(workspace) + ' · 工作区目录' : '共享目录 · 选择工作区可查看项目技能'),
@@ -940,8 +1021,11 @@ window.__ModuleLoader__.load({
         if (empty) empty.hidden = visible > 0;
       };
       const open = event => {
-        if (!event.target.closest?.('a[href="#npl-skills"]')) return;
+        const link = event.target.closest?.('a[href="#npl-skills"]');
+        if (!link) return;
         event.preventDefault();
+        const card = link.closest('details[data-npl-inspector="map"]');
+        if (card) card.open = false;
         catalog.open = true;
         catalog.scrollIntoView({ block: 'nearest' });
         (search ?? catalog.querySelector('summary'))?.focus({ preventScroll: true });
@@ -962,15 +1046,15 @@ window.__ModuleLoader__.load({
       const waiting = agent && ((agent.tool === 'ask_user' && agent.deviceActive !== false) || agent.status === 'blocked');
       return h('details', { className: 'npl-cell npl-pin', 'data-npl-inspector': 'map',
         'data-station': station.id, 'data-upper': pin[1] < 50 ? 'true' : undefined, style: { ...position(pin), '--anchor-x': pin[0] + 'cqw' } },
-        h('summary', { title: job.label + ' · 查看工位' },
+        h('summary', { title: job.label + ' · 查看工位', 'aria-label': station.id + ' · ' + job.label + ' · 查看工位' },
           h('i', { className: 'npl-pin-light', 'data-state': waiting ? 'waiting' : agent ? 'present' : 'empty' }),
-          h('b', null, station.id), job.short + '岗'),
-        h('div', { className: 'npl-inspector' }, h(CloseDetailsButton), h('strong', null, [job.name, job.label].filter(Boolean).join(' · ')),
+          h('span', { className:'npl-role-label' }, h('b', null, station.id), ' ' + job.short + '岗')),
+        h('div', { className: 'npl-inspector' }, h(CloseDetailsButton), h('strong', null, [members[0]?.name, job.label].filter(Boolean).join(' · ')),
           h('span', null, job.duty), h('span', null, '交付 · ' + job.output),
           h('small', null, [layout.zones?.[art.zone]?.name, art.props].filter(Boolean).join(' · ')),
           agent && !members.includes(agent) ? h(SessionWork, { agent, tickets: workByOwner.get(agent.id), label: '借用工位 · ' + activity(agent) }) : null,
           members.length ? members.map(member => h(SessionWork, { key: member.id, agent: member, tickets: workByOwner.get(member.id),
-            label: visits.get(member.id)?.label ?? activity(member, workByOwner.has(member.id)) }))
+            label: member.name + ' · ' + (visits.get(member.id)?.label ?? activity(member, workByOwner.has(member.id))) }))
             : h('small', null, '当前无岗位会话' + (agent ? '' : ' · 空工位')),
           h(RoleHistory, { memory }),
           job.id === 'finance' && finance ? h('strong', null, '模型费估算 · ' + expenseAmount(finance)) : null,
@@ -990,10 +1074,10 @@ window.__ModuleLoader__.load({
       hash = (hash ^ (hash >>> 16)) >>> 0;
       const hues = [22, 39, 67, 92, 124, 148, 166, 184, 207, 231, 255, 281, 312, 336];
       const hue = hues[hash % hues.length] + ((hash >>> 8) % 7 - 3);
-      return `hsl(${hue} ${35 + ((hash >>> 16) % 19)}% 73%)`;
+      return `hsl(${hue} ${23 + ((hash >>> 16) % 12)}% 73%)`;
     }
 
-    function Floor({ stations, liveAgents, aisle, roleSeats = [], tickets, events, preview, layout, team, onAssign, onTalk, finance, previewVisits, workspace, skills }) {
+    function Floor({ stations, liveAgents, aisle, roleSeats = [], tickets, attention, events, preview, layout, team, onAssign, onTalk, finance, previewVisits, workspace, projectTitle, skills }) {
       const waterColor = workspaceWaterColor(workspace);
       const atlas = useCharacterAtlas(layout.characterAtlas);
       const deskJobs = new Map(Object.entries(team).map(([id, job]) => [job.station, { ...job, id }]));
@@ -1027,7 +1111,8 @@ window.__ModuleLoader__.load({
       const roleOfMember = a => a.deskRole ?? a.role ?? (a.station === 'S0' ? 'lead' : null);
       const figureProfile = agent => {
         const role = roleOfMember(agent);
-        return { tickets: workByOwner.get(agent.id), memory: team[role] ? history.get(role) ?? [] : undefined };
+        return { tickets: workByOwner.get(agent.id), memory: team[role] ? history.get(role) ?? [] : undefined,
+          signals: attention.filter(group => group.items.some(item => item.owner === agent.id)) };
       };
       const exchange = events.find(e => e.type === 'handover' && seats.get(e.from) && seats.get(e.to));
       const showExchange = exchange && Date.now() - exchange.at < 8500;
@@ -1047,7 +1132,7 @@ window.__ModuleLoader__.load({
       }, text);
       return h('div', { className: 'npl-map', ref: mapRef },
         h('div', { className: 'npl-map-tools' },
-          h('strong', null, '办公室平面图'),
+          h('strong', null, (projectTitle || (workspace ? baseName(workspace) : '全部项目')) + ' · 办公室平面图'),
           h('label', null, h('input', { type: 'checkbox', name: 'hide-pins' }), '隐藏铭牌'),
           preview && exchange ? h('label', null, h('input', { type: 'checkbox', name: 'replay' }), '回放交接') : null,
           h('span', { className: 'npl-cam-hint' }, '滚轮缩放 · 拖动平移 · 双击复位'),
@@ -1063,6 +1148,7 @@ window.__ModuleLoader__.load({
           title: '滚轮缩放 · 拖动平移 · 双击复位',
           'aria-label': '办公室平面图：滚轮缩放，拖动平移',
           'data-size': layout.size.join(' '),
+          'data-label-level': 'overview',
           style: {
             aspectRatio: layout.size.join(' / '),
             ...(waterColor ? { '--npl-water-color': waterColor, '--npl-water-blend': 'luminosity' } : {}),
@@ -1094,7 +1180,7 @@ window.__ModuleLoader__.load({
                 agent: occupants.get(station.id), members: members.filter(a => roleOfMember(a) === job.id),
                 workByOwner, visits, memory: history.get(job.id) });
             }),
-            layout.skillLibrary ? h(SkillStation, { layout, atlas, skills }) : null,
+            layout.skillLibrary ? h(SkillStation, { layout, atlas, skills, managerName:team.growth?.name }) : null,
             atDesks.map(agent => {
               const art = layout.stations[agent.station];
               if (!art?.lamp || !agent.deviceActive || agent.tool === 'ask_user' || agent.status === 'blocked') return null;
@@ -1115,35 +1201,59 @@ window.__ModuleLoader__.load({
     const baseName = (path) => String(path || '').split('/').filter(Boolean).pop() || path || '未命名';
 
     /** 工作区切换：默认跟随宿主焦点，也能手动锁一个或看全部。 */
-    function ScopeBar(props) {
-      const live = props.live || {};
-      const workspaces = Array.isArray(live.workspaces) ? live.workspaces : [];
-      if (!workspaces.length) return null;
-      const scope = props.scope;
-      const chip = (key, label, count, value, title) =>
-        h(
-          'button',
-          {
-            key,
-            type: 'submit',
-            name: value === 'ALL' ? 'all' : value ? 'workspace' : undefined,
-            value: value === 'ALL' ? '1' : value || '',
-            className: 'npl-btn npl-btn-mini' + (value === scope ? ' npl-btn-on' : ''),
-            title,
-            onClick: (event) => { event.preventDefault(); props.onScope(value); },
-          },
-          count === undefined ? label : `${label} ${count}`,
-        );
-      return h(
-        'form',
-        { className: 'npl-scope', method: 'get' },
-        h('span', { className: 'npl-live-h' }, '范围'),
-        chip('follow', '跟随当前', undefined, null, '跟着你正在对话的工作区'),
-        workspaces.slice()
-          .sort((a, b) => b.count - a.count)
-          .map((w) => chip(w.path, baseName(w.path), w.count, w.path, w.path)),
-        chip('all', '全部', undefined, 'ALL', '所有工作区（会很挤）'),
-      );
+    function ScopeBar({ live = {}, projects = [], scope, onScope, onOpen, loading }) {
+      const workspaces = live.workspaces || [];
+      const selectedPath = scope === 'ALL' ? null : scope || live.scope;
+      const selected = workspaces.find(w => w.path === selectedPath);
+      const title = selectedPath ? selected?.title || baseName(selectedPath) : '全部项目';
+      const current = scope ? title : '跟随当前 · ' + title;
+      const byPath = new Map(projects.map(p => [p.path, p]));
+      const switchTo = (value, label, hint) => h('button', {
+        type:'submit', className:'npl-btn npl-btn-mini' + (value === scope ? ' npl-btn-on' : ''),
+        'aria-pressed':value === scope, title:hint,
+        name:value === 'ALL' ? 'all' : value ? 'workspace' : undefined,
+        value:value === 'ALL' ? '1' : value || '',
+        onClick:event => { event.preventDefault(); onScope(value); },
+      }, label);
+      return h('details', { className:'npl-scope' },
+        h('summary', null, '工作区 · ' + current),
+        h('form', { method:'get' },
+          h('div', { className:'npl-scope-actions' },
+            switchTo('ALL', '全部项目', '查看所有工作区'), switchTo(null, '跟随当前', '跟随当前对话的工作区')),
+          workspaces.map(w => {
+            const chats = byPath.get(w.path)?.conversations || w.chatLinks || [];
+            const name = w.title || baseName(w.path);
+            return h('div', { key:w.path, className:'npl-workspace' },
+              h('details', null,
+                h('summary', { title:w.path }, name + ' · ' + (w.conversationCount ?? chats.length) + ' 段对话'),
+                chats.length ? h('ul', null, chats.map(c => h('li', { key:c.id },
+                  onOpen && (c.canOpen ?? c.agents?.some(a => a.id === c.id))
+                    ? h('button', { type:'button', className:'npl-chat-link', onClick:() => onOpen(c.id) }, c.title)
+                    : c.title)))
+                  : h('small', null, loading ? '正在读取历史对话…' : '暂无对话')),
+              switchTo(w.path, w.path === selectedPath ? '当前办公室' : '进入办公室', name + ' · ' + w.path));
+          })));
+    }
+
+    function ProjectDirectory({ projects, scope, loading, team, onOpen, onJump }) {
+      const count = projects.reduce((n, p) => n + p.conversations.length, 0);
+      const sessionList = p => p.conversations.length ? p.conversations.map(c =>
+        h('details', { key:c.id },
+          h('summary', null, c.title + ' · ' + c.agents.length + ' 个 Agent'),
+          onOpen && c.agents.some(a => a.id === c.id) ? h('button', { className:'npl-btn npl-btn-mini', onClick:() => onOpen(c.id) }, '打开对话') : null,
+          h('ul', null, c.agents.map(a => h('li', { key:a.id },
+            a.status === 'offline' ? h('b', null, a.name) : h('button', { type:'button', className:'npl-btn npl-btn-mini',
+              title:'在办公室查看 ' + a.name, 'data-npl-jump-kind':'agent', 'data-npl-jump-owner':a.id, 'data-npl-jump-id':a.id,
+              onClick:() => onJump({ kind:'agent', id:a.id, owner:a.id }) }, a.name), h('code', { title:a.id }, '#' + a.id.slice(-6)),
+            h('small', null, [a.isSubagent ? '子 Agent' : '对话主 Agent', team?.[a.role]?.label || a.role,
+              a.hostName !== a.name && a.hostName, a.label !== a.name && a.label !== a.hostName && a.label,
+              a.parent && '上级 #' + a.parent.slice(-6),
+              ({ offline:'未在岗', running:'运行中', blocked:'等待输入', idle:'在岗待命' })[a.status] || a.status].filter(Boolean).join(' · ')))))))
+        : h('small', null, loading ? '正在读取历史对话…' : '暂无对话');
+      return h('details', { className:'npl-projects' },
+        h('summary', null, '对话与 Agent · ' + count + ' 段对话' + (loading ? ' · 正在同步历史' : '')),
+        projects.map(p => scope ? h('section', { key:p.path }, sessionList(p)) : h('details', { key:p.path || 'unknown' },
+          h('summary', null, p.title + ' · ' + p.conversations.length + ' 段对话'), sessionList(p))));
     }
 
     const TICKET_LABEL = {
@@ -1303,6 +1413,9 @@ window.__ModuleLoader__.load({
         const node = Array.from(root?.querySelectorAll('details[' + attr + ']') || [])
           .find(el => el.getAttribute(attr) === String(item.id));
         if (!node) return;
+        for (const figure of root.querySelectorAll('details[data-agent-id]')) {
+          figure.toggleAttribute('data-npl-selected', figure.getAttribute('data-agent-id') === item.owner);
+        }
         const archive = node.closest('.npl-archive');
         if (archive) archive.open = true;
         node.open = true;
@@ -1310,30 +1423,45 @@ window.__ModuleLoader__.load({
         node.querySelector('summary')?.focus?.({ preventScroll: true });
     }
 
-    function AttentionQueue({ tickets, agents, onJump }) {
+    function attentionGroups(tickets, agents) {
       const work = [...tickets].reverse();
-      const review = work.filter(t => t.status === 'review')
-        .map(t => ({ id:t.id, kind:'ticket', label:t.id + ' · ' + t.title }));
-      const returned = work.filter(t => t.status === 'returned')
-        .map(t => ({ id:t.id, kind:'ticket', label:t.id + ' · ' + t.title }));
+      const ticketItems = status => work.filter(t => t.status === status)
+        .map(t => ({ id:t.id, owner:t.owner, kind:'ticket', label:t.id + ' · ' + t.title,
+          short:t.id + (status === 'review' ? ' 待验收' : ' 待重新分派') }));
+      const awaiting = a => a.tool === 'ask_user' && a.deviceActive !== false;
       const agentItem = a => {
         const active = work.filter(t => t.owner === a.id && t.status === 'working');
-        return active.length === 1 ? { id:active[0].id, kind:'ticket', label:a.name + ' · ' + active[0].title }
-          : { id:a.id, kind:'agent', label:a.name };
+        const short = a.name + (awaiting(a) ? '等你回复' : '已卡住');
+        return active.length === 1 ? { id:active[0].id, owner:a.id, kind:'ticket', label:a.name + ' · ' + active[0].title, short }
+          : { id:a.id, owner:a.id, kind:'agent', label:a.name, short };
       };
-      const awaiting = a => a.tool === 'ask_user' && a.deviceActive !== false;
       const reply = agents.filter(awaiting).map(agentItem);
       const blocked = agents.filter(a => a.status === 'blocked' && !awaiting(a)).map(agentItem);
-      if (!review.length && !reply.length && !blocked.length && !returned.length) return null;
+      return [
+        { code:'reply', title:'等你回复', icon:'?', items:reply },
+        { code:'review', title:'待验收', icon:'✓', items:ticketItems('review') },
+        { code:'blocked', title:'卡住', icon:'!', items:blocked },
+        { code:'returned', title:'待重新分派', icon:'↪', items:ticketItems('returned') },
+      ].filter(group => group.items.length);
+    }
+
+    function Signal({ group }) {
+      return h('span', { className:'npl-signal', 'data-signal':group.code, 'aria-hidden':'true' }, group.icon);
+    }
+
+    function AttentionQueue({ groups, onJump }) {
+      if (!groups.length) return null;
+      const button = (item, group, single) => h('button', {
+        key:group.code + ':' + item.id, type:'button', className:'npl-btn npl-btn-mini', title:item.label,
+        'data-npl-jump-kind':item.kind, 'data-npl-jump-id':item.id, 'data-npl-jump-owner':item.owner,
+        onClick:() => onJump(item),
+      }, single ? h(Signal, { group }) : null, single ? item.short : item.label);
       return h('section', { className: 'npl-attention', 'aria-label': '待处理' },
         h('b', null, '待处理'),
-        [['等你回复',reply],['待验收',review],['卡住',blocked],['待重新分派',returned]]
-          .filter(([, items]) => items.length).map(([title, items]) => h('details', { key: title, className: 'npl-attention-group' },
-            h('summary', null, title + ' · ' + items.length),
-            h('div', { className:'npl-attention-items' }, items.map((item, i) =>
-              h('button', { key: item.kind + ':' + item.id + ':' + i, type:'button', className:'npl-btn npl-btn-mini',
-                'data-npl-jump-kind': item.kind, 'data-npl-jump-id': item.id,
-                onClick: () => onJump(item) }, item.label))))));
+        groups.map(group => group.items.length === 1 ? button(group.items[0], group, true)
+          : h('details', { key:group.code, className:'npl-attention-group' },
+            h('summary', null, h(Signal, { group }), ' ' + group.title + ' · ' + group.items.length),
+            h('div', { className:'npl-attention-items' }, group.items.map(item => button(item, group, false))))));
     }
 
     function EventItem(props) {
@@ -1435,7 +1563,7 @@ window.__ModuleLoader__.load({
         };
       }, [scope]);
 
-      const scopeReady = scope === 'ALL' ? snap?.live?.scope == null : !scope || scope === snap?.live?.scope;
+      const scopeReady = scope === 'ALL' ? snap?.live?.scope == null : !scope || scope.replace(/\/+$/, '') === snap?.live?.scope?.replace(/\/+$/, '');
       const skillScope = snap?.live?.scope ?? null;
       const skillsEnabled = Boolean(snap?.officeLayout?.skillLibrary);
       const [skillReport, setSkillReport] = useState(props?.initialSkills ?? null);
@@ -1498,7 +1626,7 @@ window.__ModuleLoader__.load({
           setDraft('');
           setNotice(data.ticketId ? `派出去了：${data.ticketId}` : '派出去了，工单正在登记');
         } catch (err) {
-          setNotice('派不出去：' + (err.message || String(err)));
+          setNotice(err.message === 'no-live-agent' ? '请先打开这个范围内的一段对话，再从办公室派活。' : '派不出去：' + (err.message || String(err)));
         } finally {
           setSending(false);
         }
@@ -1596,11 +1724,16 @@ window.__ModuleLoader__.load({
         );
       }
 
+      if (!scopeReady) return h('div', { className:'npl-root', ref:panelRoot },
+        h('style', null, CSS), h(ScopeBar, { key:"workspaces", live:snap.live, projects:snap.projects, scope, onScope:setScope, onOpen:openSession }),
+        h('div', { className:'npl-note', role:'status' }, error || '正在切换工作区…'));
+
       const stations = snap.stations || [];
       const liveAgents = snap.live?.agents || [];
       const aisle = snap.live?.aisle || [];
       const members = [...liveAgents, ...aisle];
       const tickets = snap.tickets || [];
+      const attention = scopeReady ? attentionGroups(tickets, members) : [];
       const events = (snap.events || []).slice().reverse();
       return h(
         'div',
@@ -1628,10 +1761,12 @@ window.__ModuleLoader__.load({
           h('div', { className: 'npl-meta' }, props?.preview ? '本地预览 · 示例快照' : '每 2 秒刷新'),
         ),
         snap.live?.available === false ? h('div', { className: 'npl-note' }, '此 profile 未接入智能体服务') : null,
-        h(ScopeBar, { live: snap.live, scope, onScope: next => { setTalkTarget(''); setScope(next); } }),
+        h(ScopeBar, { key:'workspaces', live:snap.live, projects:snap.projects, scope, onOpen:openSession, loading:snap.finance?.archive === 'loading', onScope: next => { setTalkTarget(''); setScope(next); } }),
         error ? h('div', { className: 'npl-note npl-note-error' }, error) : null,
         snap.storage?.warning ? h('div', { className: 'npl-note npl-note-error', role: 'status' }, snap.storage.warning) : null,
-        scopeReady ? h(AttentionQueue, { tickets, agents:members, onJump:jumpTo }) : null,
+        snap.projects ? h(ProjectDirectory, { key:snap.live?.scope || 'ALL', projects:snap.projects, scope:snap.live?.scope,
+          loading:snap.finance?.archive === 'loading', team:snap.team, onOpen:openSession, onJump:jumpTo }) : null,
+        h(AttentionQueue, { groups:attention, onJump:jumpTo }),
         h(
           'div',
           { className: 'npl-body' },
@@ -1639,7 +1774,7 @@ window.__ModuleLoader__.load({
             'section',
             { className: 'npl-main' },
             stations.length && snap.officeLayout && snap.team
-              ? h(Floor, { stations, liveAgents, aisle, workspace: snap.live?.scope, roleSeats: snap.live?.seats, tickets, events, preview: props?.preview, previewVisits: props?.previewVisits, layout: snap.officeLayout, team: snap.team, finance: snap.finance, skills, onTalk: props?.preview ? null : chooseRecipient, onAssign: props?.preview ? null : chooseRole })
+              ? h(Floor, { stations, liveAgents, aisle, attention, workspace: snap.live?.scope, projectTitle:snap.live?.workspaces?.find(w => w.path === snap.live.scope)?.title, roleSeats: snap.live?.seats, tickets, events, preview: props?.preview, previewVisits: props?.previewVisits, layout: snap.officeLayout, team: snap.team, finance: snap.finance, skills, onTalk: props?.preview ? null : chooseRecipient, onAssign: props?.preview ? null : chooseRole })
               : h('div', { className: 'npl-empty' }, (snap.employees || []).map(emp =>
                   h('div', { key: emp.id }, [emp.station, emp.name, emp.roleLabel, emp.duty].filter(Boolean).join(' · ')))),
             skillsEnabled ? h(SkillCatalog, { skills, workspace: skillScope, preview: props?.preview }) : null,

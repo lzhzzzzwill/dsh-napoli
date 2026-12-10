@@ -1,3 +1,5 @@
+// @author willzh
+import { recordIdentity } from './directory.js';
 // RMB per million tokens, off-peak. The published peak rates are double.
 // https://api-docs.deepseek.com/zh-cn/quick_start/pricing/ (2026-11-30)
 const flash = [1, 0.02, 4];
@@ -7,7 +9,7 @@ const rates = new Map([
 ]);
 const official = new Set(['deepseek-account', 'deepseek-official']);
 const counters = () => ({ low: 0, high: 0, priced: 0, skipped: 0 });
-const ledger = () => ({ ...counters(), missing: new Map(), route: null, offset: 0 });
+const ledger = () => ({ ...counters(), missing: new Map(), identity: {}, route: null, offset: 0 });
 const validCount = n => Number.isSafeInteger(n) && n >= 0;
 
 // Published 2026 holiday blocks (国务院办公厅, 国办发明电〔2025〕7号).
@@ -25,6 +27,7 @@ function rateBand(time) {
 }
 
 function record(row, event, inherited, tariffs) {
+  if (!inherited) recordIdentity(row.identity, event);
   if (event?.type === 'request/header') row.route = event.data.header?.config;
   if (event?.type === 'request/context') row.route = event.data;
   if (inherited || (event?.type !== 'assistant/message' && event?.type !== 'assistant/attempt')) return;
@@ -61,6 +64,7 @@ export function createFinance(ctx, customRates = []) {
   }
   const liveRows = new WeakMap();
   const archive = new Map();
+  let headers = [], residentRecords = [];
   const abort = new AbortController();
   let scanning = false, nextScan = 0, listFailed = false, unread = [];
 
@@ -68,6 +72,7 @@ export function createFinance(ctx, customRates = []) {
     scanning = true;
     try {
       const snapshots = await store.list({ signal: abort.signal });
+      headers = snapshots.map(s => s.header);
       const found = new Set(snapshots.map(s => s.header.id));
       for (const id of archive.keys()) if (!found.has(id)) archive.delete(id);
       unread = [];
@@ -94,7 +99,7 @@ export function createFinance(ctx, customRates = []) {
     finally { scanning = false; nextScan = Date.now() + 60000; }
   }
 
-  function report(scope) {
+  function report(scope, match = matches) {
     const totals = counters();
     const missing = new Map();
     const bySession = [];
@@ -117,12 +122,15 @@ export function createFinance(ctx, customRates = []) {
     const service = ctx.get?.('sessions');
     const persistence = ctx.get?.('sessionPersistence');
     const resident = new Set();
+    residentRecords = [];
     for (const session of service?.list?.() ?? []) {
       const id = session.header.id;
       if (resident.has(id)) continue;
       resident.add(id);
-      if (!matches(session.header.cwd, scope)) continue;
-      if (typeof session.eventAt !== 'function' || !validCount(session.seq)) { failed++; continue; }
+      const visible = match(session.header.cwd, scope);
+      const rec = { header: session.header };
+      residentRecords.push(rec);
+      if (typeof session.eventAt !== 'function' || !validCount(session.seq)) { if (visible) failed++; continue; }
       let row = liveRows.get(session);
       if (!row || row.offset > session.seq) { row = ledger(); liveRows.set(session, row); }
       while (row.offset < session.seq) {
@@ -130,13 +138,14 @@ export function createFinance(ctx, customRates = []) {
         record(row, event, row.offset < session.inheritedEventCount, tariffs);
         row.offset++;
       }
-      add(row, session.header.id, session.header.cwd);
+      rec.identity = row.identity;
+      if (visible) add(row, session.header.id, session.header.cwd);
     }
     if (persistence && !abort.signal.aborted && !scanning && Date.now() >= nextScan) void syncArchive(persistence, resident);
-    for (const [id, row] of archive) if (!resident.has(id) && matches(row.cwd, scope)) add(row, id, row.cwd);
+    for (const [id, row] of archive) if (!resident.has(id) && match(row.cwd, scope)) add(row, id, row.cwd);
     return {
       available: Boolean(service?.list || persistence), archive: persistence ? (scanning ? 'loading' : listFailed ? 'failed' : 'ready') : 'absent',
-      sessions, priced: totals.priced, skipped: totals.skipped, unread: failed + unread.filter(cwd => matches(cwd, scope)).length,
+      sessions, priced: totals.priced, skipped: totals.skipped, unread: failed + unread.filter(cwd => match(cwd, scope)).length,
       unpricedRoutes: [...missing].map(([model, count]) => ({ model, count })),
       customRates: tariffs.size > 0,
       low: totals.priced ? totals.low : null, high: totals.priced ? totals.high : null,
@@ -144,7 +153,12 @@ export function createFinance(ctx, customRates = []) {
       bySession: bySession.sort((a, b) => b.low - a.low).slice(0, 40),
     };
   }
-  return { report, close: () => abort.abort() };
+  function sessionRecords() {
+    const all = new Map(headers.map(header => [header.id, { header, identity: archive.get(header.id)?.identity }]));
+    for (const rec of residentRecords) all.set(rec.header.id, rec);
+    return all.values();
+  }
+  return { report, sessionRecords, close: () => abort.abort() };
 }
 
 export function financeText(f) {

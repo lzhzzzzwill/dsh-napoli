@@ -1,3 +1,4 @@
+// @author willzh
 import { randomBytes } from 'node:crypto';
 import { emit } from '../core/world.js';
 import { realpathSync, statSync } from 'node:fs';

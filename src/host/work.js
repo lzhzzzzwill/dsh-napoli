@@ -5,6 +5,7 @@
  *   - 工单：一个子会话可以先后干多张，所以按"最新一张未收尾"定位；
  *   - 岗位座位：记这个岗位最近做过什么，下次派活时带进 prompt；
  *   - 落盘：工单 + 座位一起存，重启后能接着看。
+ * @author willzh
  */
 
 import { isAbsolute, normalize, parse, sep } from 'node:path';

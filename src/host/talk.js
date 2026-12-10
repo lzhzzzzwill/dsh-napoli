@@ -12,6 +12,7 @@
  *   ctx.get('agents')    get / list
  *
  * 失败一律返回 { ok:false, error }，交给调用方如实说出去，不假装成功。
+ * @author willzh
  */
 
 import { randomBytes } from 'node:crypto';

@@ -174,6 +174,18 @@ test('页面能渲染真实快照里的工位、工单与事件', async () => {
   assert.ok(text.includes('办公室事件'), '有事件流');
   for (const emp of snap.employees) assert.ok(!text.includes(emp.name), '空工位不显示模拟员工');
   assert.equal(findAll(tree, 'npl-sprite').length, 0);
+  const library = { scope:snap.live.scope ?? null, status:'ready', items:[], recentAt:null };
+  const librarian = () => findAll(React.createElement(main.component, { initialSnap:snap, initialSkills:library }), 'npl-skill-person')[0];
+  const walking = librarian();
+  assert.equal(walking.props['data-patrol'], 'true');
+  assert.notEqual(walking.props.style['--home-x'], walking.props.style['--end-x']);
+  assert.equal(findAll(walking, 'npl-sprite')[0].props['data-pose'], 'walk');
+  library.recentAt = Date.now();
+  const reading = librarian();
+  assert.equal(reading.props['data-reading'], 'true');
+  assert.equal(findAll(reading, 'npl-sprite')[0].props['data-pose'], 'reading');
+  library.recentAt -= 13000;
+  assert.equal(findAll(librarian(), 'npl-sprite')[0].props['data-pose'], 'walk');
 
   // 平面图按 station.grid 摆：7 个工位各占一格，老板桌和空工位也占位
   assert.equal(findAll(tree, 'npl-floor').length, 1, '渲染了房间平面图');
@@ -264,11 +276,12 @@ test('相机挂载：滚轮锚定缩放、拖动平移、复位回正面（无�
   assert.equal(typeof plugin.mountCamera, 'function', '相机挂载函数暴露给预览页复用');
 
   const vars = {};
+  const attrs = {};
   const readouts = { zoom: { textContent: '' } };
   const viewport = {
     style: { setProperty: (key, value) => { vars[key] = value; } },
     getAttribute: (name) => (name === 'data-size' ? '600 360' : null),
-    setAttribute() {},
+    setAttribute(name, value) { attrs[name] = value; },
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 1200, height: 720 }),
     classList: { add() {}, remove() {} },
     addEventListener() {},
@@ -289,15 +302,18 @@ test('相机挂载：滚轮锚定缩放、拖动平移、复位回正面（无�
   assert.deepEqual(camera.state(), { zoom: 1, panX: 0, panY: 0 });
   assert.equal(vars['--npl-scale'], '1');
   assert.equal(readouts.zoom.textContent, '100%');
+  assert.equal(attrs['data-label-level'], 'overview');
   assert.ok(!('rotateTo' in camera), '不暴露旋转：等距位图没有第二个视角');
 
   camera.zoomTo(2, 0, 0);
   assert.equal(camera.state().zoom, 2);
   assert.equal(vars['--npl-scale'], '2');
+  assert.equal(attrs['data-label-level'], 'roles');
 
   camera.reset();
   assert.deepEqual(camera.state(), { zoom: 1, panX: 0, panY: 0 });
   assert.equal(vars['--npl-scale'], '1');
+  assert.equal(attrs['data-label-level'], 'overview');
 
   // 视口比画布大时，平移上限要按视口实际像素算：放大到 2× 后仍能锚定指针。
   camera.zoomTo(2, 200, 100);
@@ -445,6 +461,28 @@ test('空闲人物分散落座、按自己的时间换区，真实工作立即�
   assert.equal(shared.size, 6);
   assert.equal(new Set([...shared.values()].map(v => String(v.foot))).size, 6);
   assert.ok(run(overflow, shared, 45000).has('8'));
+
+  // In the old meeting room two different feet projected just 2 px apart horizontally
+  // and 23 px vertically. This must also recover when both visits are already cached.
+  const legacy = structuredClone(officeLayout);
+  const oldSeats = [[135, 19], [124, 7]];
+  legacy.zones.meeting.places = oldSeats;
+  const cached = new Map(oldSeats.map((foot,i) => [String(i), { area:'meeting', foot, until:60000 }]));
+  const recovered = planBreaks(overflow.slice(0, 2), legacy, new Map(), cached, 1000, () => 0);
+  assert.equal(recovered.size, 2);
+  assert.equal([...recovered.values()].filter(v => v.area === 'meeting').length, 1);
+
+  // Eight assigned desks and all six shared seats can be used at once.
+  const atWork = Object.entries(officeLayout.stations).map(([station]) => ({ id:station, station, status:'running' }));
+  const seated = run([...atWork, ...overflow], cached, 1000);
+  assert.equal(seated.size, 6);
+  const feet = [...atWork.map(a => officeLayout.stations[a.station].foot), ...[...seated.values()].map(v => v.foot)];
+  const pixels = feet.map(([x,y]) => [2 * (x-y), x+y]);
+  for (const [i,[x,y]] of pixels.entries()) {
+    for (const [ox,oy] of pixels.slice(0,i)) {
+      assert.ok(Math.max(Math.abs(x-ox), Math.abs(y-oy)) >= 40, '人物的 40 × 40 像素画面必须分开');
+    }
+  }
 });
 
 test('角色档案按会话列在做工单、按岗位合并最近三条记忆', async () => {
@@ -486,29 +524,36 @@ test('角色档案按会话列在做工单、按岗位合并最近三条记忆',
 test('待处理区渲染真实信号，并跳到当前工单或独立会话', async () => {
   const snap = await realSnapshot();
   snap.live.agents = [
-    { id: 'asker', name: '请示岗', status: 'running', tool: 'ask_user', deviceActive: true },
-    { id: 'blocked', name: '暂停岗', status: 'blocked' },
-    { id: 'reviewer', name: '交付岗', status: 'idle' },
+    { id: 'asker', station:'S0', name: '请示岗', status: 'running', tool: 'ask_user', deviceActive: true },
+    { id: 'reviewer', station:'S1', name: '交付岗', status: 'idle' },
   ];
+  snap.live.aisle = [{ id: 'blocked', name: '暂停岗', status: 'blocked' }];
   snap.tickets = [
     { id: 'T101', owner: 'reviewer', status: 'review', title: '评审就绪', reviewVersion: 'v1' },
     { id: 'T102', owner: 'asker', status: 'working', title: '等待确认' },
     { id: 'T103', owner: 'absent', status: 'returned', title: '等待改派' },
+    { id: 'T104', owner: 'reviewer', status: 'review', title: '第二件交付' },
   ];
   const React = miniReact();
   const records = [];
+  const figures = ['asker', 'reviewer'].map(id => ({
+    getAttribute: () => id,
+    toggleAttribute(name, value) { this[name] = value; },
+  }));
   let summaryFocused = false;
   const ticket = {
     open:false, getAttribute:() => 'T102', closest:() => null,
     scrollIntoView: () => records.push('scroll'),
     querySelector: () => ({ focus: () => { summaryFocused = true; } }),
   };
+  const returned = { ...ticket, getAttribute:() => 'T103' };
+  const aisleMember = { ...ticket, getAttribute:() => 'blocked', toggleAttribute(name, value) { this[name] = value; } };
   const ref = React.useRef;
   let rootUsed = false;
   React.useRef = value => {
     if (!rootUsed) {
       rootUsed = true;
-      return { current: { querySelectorAll: s => s === 'details[data-ticket-id]' ? [ticket] : [] } };
+      return { current: { querySelectorAll: s => s === 'details[data-ticket-id]' ? [ticket, returned] : [...figures, aisleMember] } };
     }
     return ref(value);
   };
@@ -520,10 +565,29 @@ test('待处理区渲染真实信号，并跳到当前工单或独立会话', as
   const queue = findAll(tree, 'npl-attention')[0];
   const rendered = renderToText(queue);
   for (const text of ['等你回复', '待验收', '卡住', '待重新分派']) assert.match(rendered, new RegExp(text));
-  const button = findAll(queue, 'npl-btn').find(el => renderToText(el).includes('等待确认'));
+  const groups = findAll(queue, 'npl-attention-group');
+  assert.equal(groups.length, 1);
+  assert.match(renderToText(groups[0]), /待验收 · 2/);
+  const button = findAll(queue, 'npl-btn').find(el => renderToText(el).includes('请示岗等你回复'));
+  assert.equal(button.props.title, '请示岗 · 等待确认');
   button.props.onClick();
   assert.ok(ticket.open && summaryFocused);
+  assert.deepEqual(figures.map(f => f['data-npl-selected']), [true, false]);
   assert.deepEqual(records, ['scroll']);
+  const map = findAll(tree, 'npl-map')[0];
+  const signals = findAll(map, 'npl-signal').map(el => el.props['data-signal']);
+  assert.equal(signals.filter(signal => signal === 'review').length, 1);
+  assert.ok(signals.includes('reply'));
+  assert.ok(!signals.includes('returned'));
+  assert.match(rendered, /T103 待重新分派/);
+  const jump = id => findAll(queue, 'npl-btn').find(el => el.props['data-npl-jump-id'] === id).props.onClick();
+  jump('blocked');
+  assert.ok(aisleMember.open && aisleMember['data-npl-selected']);
+  const aisle = findAll(map, 'npl-standing')[0];
+  assert.equal(findAll(aisle, 'npl-signal')[0].props['data-signal'], 'blocked');
+  jump('T103');
+  assert.ok(returned.open);
+  assert.ok([...figures, aisleMember].every(f => !f['data-npl-selected']));
 });
 
 test('验收按钮提交当前版本，交付会话和项目内文件走宿主入口', async t => {
@@ -661,8 +725,14 @@ test('工位、房间、人物和技能清单各有一个关闭按钮', async ()
   snap.live.aisle = [];
 
   const tree = React.createElement(Panel, { initialSnap: snap, previewVisits: { current: new Map() } });
-  const cards = ['npl-cell','npl-pantry','npl-figure','npl-skill-catalog'].flatMap(kind => findAll(tree, kind));
-  assert.equal(cards.length, snap.stations.length + 4);
+  const cards = ['npl-cell','npl-pantry','npl-figure','npl-library','npl-skill-catalog'].flatMap(kind => findAll(tree, kind));
+  assert.equal(cards.length, snap.stations.length + 5);
+  const library = findAll(tree, 'npl-library')[0];
+  assert.equal(library.type, 'details');
+  const summary = library.props.children[0];
+  assert.equal(summary.type, 'summary');
+  assert.equal(findAll(summary, 'npl-skill-person').length, 1);
+  assert.equal(findAll(summary, 'npl-skill-pin').length, 1);
   for (const card of cards) {
     const [close, ...extra] = findAll(card, 'npl-inspector-close');
     assert.equal(extra.length, 0);
@@ -682,7 +752,7 @@ test('地图卡片可用按钮、Esc、点外部关闭，关闭按钮将焦点�
   let focus = 0;
   const card = { open: true, contains: () => false, querySelector: () => ({ focus: () => focus++ }) };
   const other = { open: true, contains: () => true };
-  const root = { ...events, ownerDocument: events, querySelectorAll: () => [card, other] };
+  const root = { ...events, ownerDocument: events, querySelectorAll: s => s.includes('[open]') ? [card, other] : [] };
   const unmount = mountInspectors(root);
   const send = type => listeners.get(type)({
     key: 'Escape',

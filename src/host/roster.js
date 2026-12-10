@@ -3,9 +3,11 @@
  *
  * 从 bridge.js 拆出来的第三刀（bridge 只剩事件订阅装配）。
  * 这里只读世界状态、算出页面要的快照，不改世界。
+ * @author willzh
  */
 
 import { readSessionContext } from './context.js';
+import { characterName } from './naming.js';
 import { ticketFor, seatsForWorkspace } from './work.js';
 import { TEAM, inferTeam } from '../core/team.js';
 import { DISPATCH_ROLES } from '../core/roles.js';
@@ -94,7 +96,7 @@ export function scopedTickets(world, workspace) {
  * 快照：先按工作区过滤，再按活跃度排座。
  * 座位只有 5 张 + 1 张老板桌，坐不下的站过道 —— 过道里的也必须画出来，不能凭空消失。
  */
-export function liveSnapshot(world, workspace = world.live?.workspace ?? null, withContext = true) {
+export function liveSnapshot(world, workspace = world.live?.workspace ?? null, withContext = true, memberInScope = entry => inWorkspace(entry.cwd, workspace)) {
   const live = world.live;
   if (!live) {
     // 早退分支也要给全字段：页面直接读 .length 时不能因为少一个键抛错
@@ -103,7 +105,7 @@ export function liveSnapshot(world, workspace = world.live?.workspace ?? null, w
 
   const all = Object.values(live.agents);
   const scoped = Boolean(workspace);
-  const inScope = scoped ? all.filter((entry) => !entry.cwd || inWorkspace(entry.cwd, workspace)) : all;
+  const inScope = scoped ? all.filter(memberInScope) : all;
 
   // 同一岗位优先给正在执行任务的成员。工具调用频率不参与排座。
   const working = entry => Boolean(entry.activationActive || entry.activeCalls?.size || entry.status === 'running');
@@ -139,15 +141,16 @@ export function liveSnapshot(world, workspace = world.live?.workspace ?? null, w
   const seated = staff.filter(e => assigned.has(e.id)).map(e => ({ ...e, station: assigned.get(e.id) }));
 
   const view = (entry) => {
-    const roleKey = roleFor(entry);   // 注意：roleFor 只收 entry 一个参数
-    const persona = TEAM?.[roleKey]?.name ?? null;
+    const roleKey = roleFor(entry);
+    const deskRole = deskRoleFor(roleKey);
+    const persona = characterName(entry.id, entry.explicitName || live.dispatch?.[entry.id]?.name);
     return {
     id: entry.id,
-    // 工位显示"这个人"：岗位固定的人名优先，换任务不换人
-    name: persona ?? entry.name,
-    realName: persona && persona !== entry.name ? entry.name : null,
+    // 角色跟随 Agent 身份，工位单独由岗位决定。
+    name: persona,
+    realName: persona !== entry.name ? entry.name : null,
     role: roleKey,
-    deskRole: deskRoleFor(roleKey),
+    deskRole,
     roleLabel: DISPATCH_ROLES[roleKey]?.label ?? null,
     station: entry.station ?? null,
     status: entry.status === 'blocked' ? 'blocked' : working(entry) ? 'running' : entry.status ?? 'idle',

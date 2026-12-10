@@ -8,6 +8,7 @@
  *   - 不拦工具（不碰 tools/pre-execute 这类 waterfall），不改会话，不写 session 事件；
  *   - 服务一律走 ctx.get() 可选取用：没有 agents / sessions 的 profile 里，这里只保留事件订阅；
  *   - 事件的 payload 都按"字段在就取、不在就降级"处理，DSH 改字段名不会让插件崩。
+ * @author willzh
  */
 
 import { emit as recordEvent, createTicket } from '../core/world.js';
@@ -62,7 +63,7 @@ export function mountBridge(ctx, world, { onChange, skillLibrary } = {}) {
     const info = describe(ctx, agent);
     if (!info.id) return undefined;
     const seeded = live.dispatch?.[info.id];
-    if (seeded?.name && isPlaceholder(info.name)) info.name = seeded.name;
+    if (seeded?.name && isPlaceholder(info.name)) info.explicitName = info.name = seeded.name;
     const existing = live.agents[info.id];
     if (existing) return Object.assign(existing, patch);
     live.agents[info.id] = Object.assign(
@@ -188,10 +189,11 @@ export function mountBridge(ctx, world, { onChange, skillLibrary } = {}) {
     if (!childStaff) return;
     // 修名字竞态：subagent/start 事件里就带着 startActivation 的 name/label，
     // 用它在第一时间盖掉 agent/created 从正文截断来的临时名，极短任务也不露怯。
-    const properName = info.name ?? info.label;
+    const properName = info.name;
+    if (info.label) childStaff.agentLabel = String(info.label);
     childStaff.activationActive = true;
     if (parent) childStaff.parent = parent;
-    if (properName) childStaff.name = String(properName).slice(0, 16);
+    if (properName) childStaff.explicitName = childStaff.name = String(properName);
     const taskText = cleanPrompt(textOf(info.task ?? info.prompt, 160)) || '';
     const seeded = world.live?.dispatch?.[String(child)];
     const title = String(seeded?.title || shortTitle(taskText) || '子智能体任务');
@@ -436,7 +438,7 @@ export function labelDispatch(world, childId, name, role) {
   if (!id) return false;
   const live = liveOf(world);
   const staff = live.agents[id];
-  if (staff && label) staff.name = label.slice(0, 16);
+  if (staff && label) staff.explicitName = staff.name = label;
   if (staff && role) staff.role = role;
   const ticket = world.tickets[ticketFor(world, id) ?? ''];
   // 标题是任务，不是人名：这里绝不写 title

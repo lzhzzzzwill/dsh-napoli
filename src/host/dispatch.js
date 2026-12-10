@@ -9,6 +9,7 @@
  *   ctx.get('agents')     currentInitiator / get / list
  *
  * 认不出来的 provider 名按候选表挨个试 —— provider 名没有对外枚举接口。
+ * @author willzh
  */
 
 /**
@@ -20,6 +21,7 @@ import { existsSync, statSync } from 'node:fs';
 import { seedDispatch, labelDispatch } from './bridge.js';
 import { seatOf, seatMemory, bindSeat, openRealTicket, workspaceKey } from './work.js';
 import { emit } from '../core/world.js';
+import { scopeMatcher, workspaceRegistry } from './directory.js';
 import { shortTitle } from './naming.js';
 import { DISPATCH_ROLES, personaFor } from '../core/roles.js';
 import { TEAM, personaOf } from '../core/team.js';
@@ -57,37 +59,23 @@ function dispatchableCwd(dir) {
   }
 }
 
-/**
- * 谁来当这个子任务的"父"：
- *   1. 正在跟办公室说话的那个 agent（老板桌）；
- *   2. 同一工作区里的第一个 agent；
- *   3. 任何一个活着的 agent。
- * 父是谁只影响子任务的归属和回执去向，不影响它干活。
- */
+/** Prefer the current initiator, then another live Agent in the selected project. */
 function pickParent(ctx, world, workspace) {
   const agents = ctx.get?.('agents');
   if (!agents) return undefined;
-  const scope = workspaceKey(workspace);
+  const matches = scopeMatcher(workspaceRegistry(ctx), workspace);
+  const eligible = id => {
+    if (!workspace) return true;
+    const cwd = world.live?.agents?.[id]?.cwd || ctx.get?.('sessions')?.get?.(id)?.header?.cwd;
+    return matches(cwd);
+  };
   try {
     const bossId = world.live?.bossId;
-    if (bossId && (!scope || workspaceKey(world.live?.agents?.[bossId]?.cwd) === scope)) {
+    if (bossId && eligible(bossId)) {
       const boss = agents.get?.(bossId);
       if (boss) return boss;
     }
-    const live = agents.list?.() ?? [];
-
-    if (scope) {
-      const sessions = ctx.get?.('sessions');
-      const sameCwd = live.find((agent) => {
-        try {
-          return workspaceKey(sessions?.get?.(agent.id)?.header?.cwd) === scope;
-        } catch {
-          return false;
-        }
-      });
-      if (sameCwd) return sameCwd;
-    }
-    return live[0];
+    return agents.list?.().find(agent => eligible(agent.id));
   } catch {
     return undefined;
   }

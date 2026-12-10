@@ -1,3 +1,4 @@
+// @author willzh
 import { inWorkspace } from './roster.js';
 
 const NAME = /^[a-z0-9][a-z0-9._/-]{0,127}$/i;

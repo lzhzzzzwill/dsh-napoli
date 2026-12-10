@@ -11,6 +11,7 @@
  *
  * 使用快照输出 HTML。工位详情、工作区表单和精灵动画使用浏览器原生能力。
  * 预览不调度真实任务；宿主挂载 React 时才启用派活和轮询。
+ * @author willzh
  */
 
 import http from 'node:http';
@@ -132,7 +133,12 @@ const demoUsage = Object.entries(previewSessions).map(([id, spec], i) => {
     { type: 'assistant/message', time: Date.parse('2026-11-30T07:55:00Z'), data: { usage: { inputTokens: 1900 + i * 512, cacheReadTokens: 5000, outputTokens: 320 } } },
     { type: 'assistant/message', time: Date.parse('2026-11-30T08:00:00Z'), data: { usage: { inputTokens: 2700 * (i + 1), cacheReadTokens: 8800, outputTokens: 540 } } },
   ];
-  return { header: { id, cwd: spec.cwd }, seq: events.length, inheritedEventCount: 0, eventAt: n => events[n] };
+  events.push({ type: 'session/title', data: { title: spec.name } });
+  if (id === 'preview-root') {
+    events.push({ type: 'subagent/catalog', data: { childId:'preview-child', name:'office-dispatch', label:'验收交付' } },
+      { type: 'subagent/catalog', data: { childId:'preview-archived', name:'office-dispatch', label:'检查文档一致性' } });
+  }
+  return { header: { id, cwd: spec.cwd, ...(spec.parent ? { parentSession:spec.parent, origin:'subagent' } : {}) }, seq: events.length, inheritedEventCount: 0, eventAt: n => events[n] };
 });
 const fakeSessions = {
   list: () => WITH_AGENTS ? demoUsage : [],
@@ -162,6 +168,11 @@ const fakeCtx = {
   effect: (run) => run(),
   get: (name) => ({
     sessions: fakeSessions,
+    workspaceRegistry: { list: () => WITH_AGENTS ? [
+      { path: ROOT_CWD, title: 'dsh-napoli' },
+      { path: OTHER_CWD, title: '远程协作项目' },
+      { path: '/Users/you/work/empty', title: '空闲项目' },
+    ] : [] },
     skills: { list: async ({ cwd }) => [
       { name: 'literature-review', description: '整理检索结果和主题证据。', source: 'bundled' },
       { name: 'code-review', description: '检查变更、回归风险和测试覆盖。', source: 'runtime' },
@@ -291,7 +302,7 @@ function animatePreview(walkFigure) {
   if (!floor?.querySelector('[data-rest]')) return;
   const url = new URL(location.href);
   url.searchParams.set('floor', '1');
-  const key = el => el.dataset.agentId ?? el.dataset.room ?? el.dataset.station;
+  const key = el => el.dataset.agentId ?? el.dataset.room ?? el.dataset.station ?? el.id;
   const signature = root => Array.from(root.querySelectorAll('[data-rest]'), el =>
     [el.dataset.agentId, el.dataset.route, el.querySelector('summary').title].join('|')).join(';');
   async function refresh() {
@@ -302,6 +313,7 @@ function animatePreview(walkFigure) {
       const page = new DOMParser().parseFromString(await response.text(), 'text/html');
       const next = page.querySelector('.npl-floor');
       if (!next || signature(next) === signature(floor)) return;
+      const selected = floor.closest('.npl-map').querySelector('[data-npl-selected]')?.dataset.agentId;
       const existing = new Map(Array.from(floor.querySelectorAll(':scope > details'), el => [key(el), el]));
       for (const el of next.querySelectorAll(':scope > details')) {
         const old = existing.get(key(el));
@@ -320,6 +332,11 @@ function animatePreview(walkFigure) {
       map.querySelector('.npl-aisle')?.remove();
       const aisle = page.querySelector('.npl-aisle');
       if (aisle) map.append(aisle);
+      if (selected) {
+        for (const figure of map.querySelectorAll('[data-agent-id]')) {
+          figure.toggleAttribute('data-npl-selected', figure.dataset.agentId === selected);
+        }
+      }
     } catch (error) {
       console.warn('暂时无法刷新办公室预览', error);
     } finally {
@@ -354,7 +371,7 @@ async function renderPage(url) {
     ? `<script>(function(){var mount=${panelPlugin.mountCamera.toString()};window.__nplCamera=mount(document.getElementById('root'),{zoom:${Number.isFinite(zoom) ? zoom : 1}});})();</script>`
     : '';
   const queueNavigation = panelPlugin?.focusOfficeItem
-    ? `<script>(function(focus){var root=document.getElementById('root');root.addEventListener('click',function(e){var el=e.target.closest?.('[data-npl-jump-kind]');if(el)focus(root,{kind:el.dataset.nplJumpKind,id:el.dataset.nplJumpId});});})(${panelPlugin.focusOfficeItem.toString()});</script>`
+    ? `<script>(function(focus){var root=document.getElementById('root');root.addEventListener('click',function(e){var el=e.target.closest?.('[data-npl-jump-kind]');if(el)focus(root,{kind:el.dataset.nplJumpKind,id:el.dataset.nplJumpId,owner:el.dataset.nplJumpOwner});});})(${panelPlugin.focusOfficeItem.toString()});</script>`
     : '';
   return `<!doctype html>
 <html lang="zh-CN">
