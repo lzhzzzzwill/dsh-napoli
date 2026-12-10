@@ -2,7 +2,7 @@
 
 [中文](./README.md) | English
 
-[![Version](https://img.shields.io/github/package-json/v/lzhzzzzwill/dsh-napoli?label=version&color=blue)](./package.json) [![DSH](https://img.shields.io/badge/dsh-%5E0.2.3--alpha.2-orange)](./package.json) [![GitHub stars](https://img.shields.io/github/stars/lzhzzzzwill/dsh-napoli?style=flat&label=stars&color=blue)](https://github.com/lzhzzzzwill/dsh-napoli/stargazers) [![License: MIT](https://img.shields.io/badge/license-MIT-brightgreen)](./LICENSE)
+[![Version](https://img.shields.io/github/package-json/v/lzhzzzzwill/dsh-napoli?label=version&color=blue)](./package.json) [![DSH](https://img.shields.io/badge/dsh-%5E0.2.2-orange)](./package.json) [![GitHub stars](https://img.shields.io/github/stars/lzhzzzzwill/dsh-napoli?style=flat&label=stars&color=blue)](https://github.com/lzhzzzzwill/dsh-napoli/stargazers) [![License: MIT](https://img.shields.io/badge/license-MIT-brightgreen)](./LICENSE)
 
 A DeepSeek Harness (DSH) plugin that puts live agents in a pixel-art office overlooking the Bay of Naples. Eight desks, each with a resident. The panel shows who is working on what, who is waiting for your reply, and where a ticket went after a handoff — and the same screen dispatches new work, messages a colleague, interrupts a task, or moves a ticket to someone else.
 
@@ -96,7 +96,7 @@ Each entry in the plugin’s `financeRates` array takes `provider`, `model`, `in
 | `office_talk` | Message an agent, interrupt a task, or hand off a ticket |
 
 ```sh
-npm test          # 71 tests, no network, no host required
+npm test          # 72 tests, no network, no host required
 ```
 
 | Path | What lives there |

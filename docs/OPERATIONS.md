@@ -1,6 +1,6 @@
 # dsh-napoli 真机操作手册
 
-> 适用：`dsh-napoli` 0.2.0（`engines.dsh: ^0.2.3-alpha.2`），装进 DSH profile 后在侧边栏使用。
+> 适用：`dsh-napoli` 0.3.0（`engines.dsh: ^0.2.2-rc.5 || ^0.2.3-alpha.0`），装进 DSH profile 后在侧边栏使用。
 > 名字对照：**包名** `dsh-napoli` → **侧边栏入口**「事务所」（图标，`sidebar.panellist`）→ **面板头**「事务所」。
 > 所有文案以源码为准：`client.js`（页面）、`src/host/talk.js`、`src/host/dispatch.js`、`src/index.js`（工具与路由）。本文只描述页面真实行为，没跑过的动作不写「已验证」。
 

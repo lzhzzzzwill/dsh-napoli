@@ -2,7 +2,7 @@
 
 中文 | [English](./README.en.md)
 
-[![Version](https://img.shields.io/github/package-json/v/lzhzzzzwill/dsh-napoli?label=version&color=blue)](./package.json) [![DSH](https://img.shields.io/badge/dsh-%5E0.2.3--alpha.2-orange)](./package.json) [![GitHub stars](https://img.shields.io/github/stars/lzhzzzzwill/dsh-napoli?style=flat&label=stars&color=blue)](https://github.com/lzhzzzzwill/dsh-napoli/stargazers) [![License: MIT](https://img.shields.io/badge/license-MIT-brightgreen)](./LICENSE)
+[![Version](https://img.shields.io/github/package-json/v/lzhzzzzwill/dsh-napoli?label=version&color=blue)](./package.json) [![DSH](https://img.shields.io/badge/dsh-%5E0.2.2-orange)](./package.json) [![GitHub stars](https://img.shields.io/github/stars/lzhzzzzwill/dsh-napoli?style=flat&label=stars&color=blue)](https://github.com/lzhzzzzwill/dsh-napoli/stargazers) [![License: MIT](https://img.shields.io/badge/license-MIT-brightgreen)](./LICENSE)
 
 一个 DeepSeek Harness（DSH）插件，把正在工作的 Agent 画进那不勒斯海湾的一间像素办公室：八张工位，每张有个固定的人。屏幕上能看到谁在做什么、谁在等你答复、一张工单最后交给了谁——也能在同一块界面上派活、递话、叫停、把工单转给别人。
 
@@ -96,7 +96,7 @@ dsh plugin --profile desktop add "dsh-napoli@link:$PWD"
 | `office_talk` | 递话、叫停或移交 |
 
 ```sh
-npm test          # 71 个测试，不需要网络，也不需要宿主
+npm test          # 72 个测试，不需要网络，也不需要宿主
 ```
 
 | 路径 | 内容 |
