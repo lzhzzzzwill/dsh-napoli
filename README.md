@@ -1,33 +1,30 @@
 # dsh-napoli · 事务所
 
-[<kbd>中文</kbd>](./README.zh-CN.md)
+中文 | [English](./README.en.md)
 
-![version](https://img.shields.io/badge/version-0.3.0-blue)
-![license](https://img.shields.io/badge/license-MIT-green)
-![dsh](https://img.shields.io/badge/dsh-%5E0.2.3--alpha.2-orange)
-![tests](https://img.shields.io/badge/tests-71%20passing-brightgreen)
+[![Version](https://img.shields.io/github/package-json/v/lzhzzzzwill/dsh-napoli?label=version&color=blue)](./package.json) [![DSH](https://img.shields.io/badge/dsh-%5E0.2.3--alpha.2-orange)](./package.json) [![GitHub stars](https://img.shields.io/github/stars/lzhzzzzwill/dsh-napoli?style=flat&label=stars&color=blue)](https://github.com/lzhzzzzwill/dsh-napoli/stargazers) [![License: MIT](https://img.shields.io/badge/license-MIT-brightgreen)](./LICENSE)
 
-A DeepSeek Harness (DSH) plugin that puts live agents in a pixel-art office overlooking the Bay of Naples. Eight desks, each with a resident. The panel shows who is working on what, who is waiting for your reply, and where a ticket went after a handoff — and the same screen dispatches new work, messages a colleague, interrupts a task, or moves a ticket to someone else.
+一个 DeepSeek Harness（DSH）插件，把正在工作的 Agent 画进那不勒斯海湾的一间像素办公室：八张工位，每张有个固定的人。屏幕上能看到谁在做什么、谁在等你答复、一张工单最后交给了谁——也能在同一块界面上派活、递话、叫停、把工单转给别人。
 
-![The pixel office with eight desks, the skill library, and a per-agent expense ledger](docs/preview.png)
+![像素办公室：八张工位、技能库和按 agent 分摊的账单](docs/preview.png)
 
-## What you get
+## 能做什么
 
 | | |
 | --- | --- |
-| **Live floor** | Real DSH sessions, drawn at their desks. Working agents type, read, run commands or wait for a reply; idle agents drift to the pantry and meeting room on their own. Workspace selector follows the active project, locks one project, or shows everything. |
-| **Residents, not session names** | Each desk shows a fixed person (阿米娜 at S0, 朱莉娅 at S5). A new task opens a new session under the same person, and that person's recent tickets and outcomes are carried into the new prompt. |
-| **Dispatch** | One field plus an optional role: starts a real subagent, opens a ticket, and puts the person to work. |
-| **Talk** | Message a running agent, interrupt it, or hand its ticket to someone else. A handoff keeps the original session on the ticket. |
-| **Skills** | The skill cabinet shows the DSH catalog for the selected workspace — source, description, invocation permissions, and the last completed load observed at runtime. Product operations (S6) doubles as the librarian. |
-| **Money** | A ledger totals the selected scope, then breaks the same numbers down per agent: amount, priced calls, and context occupancy on one line each. |
-| **Context** | Every live session expands to parent agent, window occupancy, composition estimate, cumulative tokens, and the last eight recorded prompt sizes. |
+| **真实平面图** | 画的是真实 DSH 会话：在干活的会打字、翻文件、敲命令或举牌等人；空闲的人会自己走去茶水间和会议室。范围条可跟随当前项目、锁定某个项目或看全部。 |
+| **工位上是固定的人** | S0 是阿米娜、S5 是朱莉娅。接新活会开新会话，但人不变，并且这个人最近做过的工单和结论会带进新的 prompt。 |
+| **派活** | 一个输入框 + 可选岗位：启动真实子智能体、生成工单、把人放到工位上。 |
+| **递话** | 给在跑的 agent 递话、叫停，或把工单移交给另一个在岗成员。移交后工单仍保留最初执行它的会话。 |
+| **技能库** | 技能柜按当前工作区列出 DSH 技能：来源、描述、调用权限，以及运行期间观察到的最近一次成功加载。产品运营（S6）兼任技能管理员。 |
+| **花费** | 账本先汇总所选范围，再把同一套数字拆到每个人：金额、计价次数、上下文占用各一行。 |
+| **上下文** | 每个在岗会话可展开看上级、窗口占用、组成估算、累计 Token，以及最近八次有用量记录的输入规模。 |
 
-![A detail card: session, current tool, tickets, role memory, with the per-agent ledger beside it](docs/detail.png)
+![详情卡：会话、当前工具、工单、岗位记忆，旁边是按 agent 分摊的账单](docs/detail.png)
 
-## Run the local preview
+## 先看本地预览
 
-With Node.js and npm installed:
+已安装 Node.js 和 npm 的电脑：
 
 ```sh
 git clone https://github.com/lzhzzzzwill/dsh-napoli.git
@@ -35,84 +32,84 @@ cd dsh-napoli
 npm run preview -- 4599 --with-agents
 ```
 
-Open the [local office](http://127.0.0.1:4599). Omit `--with-agents` to start with an empty office, or add `?open=1` to open the first detail card for screenshots.
+浏览器打开[本地办公室](http://127.0.0.1:4599)。去掉 `--with-agents` 从空办公室开始；加 `?open=1` 会展开第一张详情卡，方便截图。
 
-## Connect to DeepSeek Harness
+## 接入 DeepSeek Harness
 
-The package declares `dsh.bundle`, so it installs like any other DSH plugin. From this checkout:
+包内声明了 `dsh.bundle`，因此和其它 DSH 插件一样安装。从当前仓库安装：
 
 ```sh
 dsh plugin --profile desktop add "dsh-napoli@link:$PWD"
 ```
 
-Once the package is on npm, `dsh plugin add dsh-napoli` installs the released version instead. In either case, enable or reload the plugin in that profile, refresh the panel, and open **事务所** in the sidebar. You can also ask your agent to “show me the office.” Dispatching work requires the host’s subagent service and a session that can initiate a task.
+包发布到 npm 之后，用 `dsh plugin add dsh-napoli` 即可装发布版。无论哪种方式，都要在该 profile 里启用或重载插件，刷新面板后打开侧边栏的 **事务所**。在 DSH 对话里说「看一下办公室」也能查询状态。派活需要宿主已启用子智能体服务，并有一个可以发起任务的会话。
 
-## How it maps to DSH
+## 办公室里的一切对应什么
 
-| In the office | In DSH |
+| 办公室里的 | 在 DSH 里是 |
 | --- | --- |
-| A person at a desk | One agent session, with its `station` and role |
-| Role | `lead` / `product` / `design` / `frontend` / `backend` / `qa` / `growth` / `finance`, defined in `src/core/team.js` |
-| Ticket | One subagent run: prompt, status, tool activity, delivery, timeline |
-| Role memory | The last three tickets of that role plus their closing message, injected into the next dispatch |
-| Skill cabinet | `sessionSkillCatalog` for the selected workspace, plus `tool/call` events where the `skill` tool loaded something |
-| Ledger | Per-session token usage priced with the published CNY rate table |
+| 工位上的一个人 | 一个 agent 会话，带它的 `station` 和岗位 |
+| 岗位 | `lead` / `product` / `design` / `frontend` / `backend` / `qa` / `growth` / `finance`，定义在 `src/core/team.js` |
+| 工单 | 一次子智能体运行：prompt、状态、工具动作、交付、时间线 |
+| 岗位记忆 | 这个岗位最近三张工单 + 各自的收尾消息，下次派活时写进 prompt |
+| 技能柜 | 当前工作区的 `sessionSkillCatalog`，加上 `tool/call` 里 `skill` 工具的加载记录 |
+| 账本 | 按会话统计 token 用量，用公开的人民币价目表估算 |
 
-## Desk map
+## 工位对照
 
-| Desk | Role | Resident | Role ID |
+| 工位 | 岗位 | 常驻 | 派活字段 |
 | --- | --- | --- | --- |
-| S0 | Project lead | 阿米娜 | `lead` |
-| S1 | Product manager | 林澄 | `product` |
-| S2 | UX designer | 露兹 | `design` |
-| S3 | Frontend engineer | 恩佐 | `frontend` |
-| S4 | Backend engineer | 阿琼 | `backend` |
-| S5 | QA engineer | 朱莉娅 | `qa` |
-| S6 | Product operations（also skill librarian） | 阿德约拉 | `growth` |
-| S7 | Finance specialist | 美咲 | `finance` |
+| S0 | 项目负责人 | 阿米娜 | `lead` |
+| S1 | 产品经理 | 林澄 | `product` |
+| S2 | 体验设计师 | 露兹 | `design` |
+| S3 | 前端工程师 | 恩佐 | `frontend` |
+| S4 | 后端工程师 | 阿琼 | `backend` |
+| S5 | 测试工程师 | 朱莉娅 | `qa` |
+| S6 | 产品运营（兼技能库管理员） | 阿德约拉 | `growth` |
+| S7 | 财务专员 | 美咲 | `finance` |
 
-Product and design sit in the design studio, frontend, backend and QA in the engineering room, operations and finance in the operations room, and the project lead beside the meeting room. Agents beyond capacity stand in the aisle rather than disappearing. Initiating sessions with an assigned specialty use that desk; project leads and unspecified sessions prefer S0. Within a role, working agents and those waiting for input get seating priority.
+产品和设计在产品设计室，前端、后端和测试在研发测试间，运营和财务在运营财务室，项目负责人坐在会议室旁。坐不下的成员站在过道里，不会凭空消失。有专岗的发起会话使用对应工位，项目负责人或未指定岗位的发起会话优先使用 S0。同岗位优先安排正在执行任务或等待答复的成员。
 
-## Limits
+## 已知限制
 
-- **A resident is a role, not a conversation.** DSH one-shot subagent sessions cannot be prompted again after they finish, so the office cannot literally “keep talking to the same agent.” What carries over is the role's memory: recent tickets and their closing message go into the next dispatch's prompt.
-- **One world per profile.** The workspace selector filters what you see; it does not run separate offices.
-- **The panel does not invent data.** Missing context reads show as “暂无读数”, unpriced calls are listed separately instead of priced at ¥0, and a ticket left by a restart is marked unknown rather than done.
-- **Costs are estimates.** Supported DeepSeek models use the November 30, 2026 CNY price table with off-peak/peak bands; third-party routes are priced only when `financeRates` configures them. The account statement is the source of truth.
+- **“常驻”是岗位，不是同一个会话。** DSH 的一次性子会话结束后无法再用 `prompt` 续接，所以办公室没法真的“一直跟同一个 agent 说话”。延续的是岗位记忆：最近几张工单和它们的收尾消息会进入下一次派活的 prompt。
+- **一个 profile 只有一间办公室。** 范围条过滤的是“看哪些会话”，不是跑多个独立办公室。
+- **界面不编造数据。** 读不到的上下文显示「暂无读数」；未计价的调用单列而不是算成 ¥0；插件重启前没跑完的工单标成未知，不写成完成。
+- **金额是估算。** 支持的 DeepSeek 模型按 2026-11-30 的人民币价目表与闲时/峰时估算；第三方路由只有在 `financeRates` 配了费率时才计价。以平台实扣账单为准。
 
-## Setting third-party rates
+## 接入第三方费率
 
-Each entry in the plugin’s `financeRates` array takes `provider`, `model`, `input`, `cacheRead`, `output`, and an optional `cacheWrite`. Rates are in CNY per million tokens.
+插件配置项 `financeRates` 接受数组，每项填写 `provider`、`model`、`input`、`cacheRead`、`output` 和可选的 `cacheWrite`，单位为人民币元／百万 Token。
 
-## Documentation
+## 文档
 
-- [Operator handbook](./docs/OPERATIONS.md) — what each control does, what failures look like, and why role memory exists.
-- [Design notes](./docs/DETAIL.md) — data flow between the host bridge, the client panel, and the draw scripts.
-- [Changelog](./CHANGELOG.md) — 0.3.0, 0.2.0.
+- [操作手册](./docs/OPERATIONS.md) —— 每个控件的入口、失败时看到什么、为什么需要岗位记忆。
+- [设计说明](./docs/DETAIL.md) —— 宿主桥、页面与绘图脚本之间的数据流。
+- [变更记录](./CHANGELOG.md) —— 0.3.0、0.2.0。
 
-## Development
+## 开发
 
-| Tool | Purpose |
+| 工具 | 功能 |
 | --- | --- |
-| `office_status` | Read the roster, tickets, and cost estimate |
-| `office_dispatch` | Dispatch a task with an optional role |
-| `office_talk` | Message an agent, interrupt a task, or hand off a ticket |
+| `office_status` | 查询在岗成员、工单和费用估算 |
+| `office_dispatch` | 按任务说明和可选岗位派活 |
+| `office_talk` | 递话、叫停或移交 |
 
 ```sh
-npm test          # 71 tests, no network, no host required
+npm test          # 71 个测试，不需要网络，也不需要宿主
 ```
 
-| Path | What lives there |
+| 路径 | 内容 |
 | --- | --- |
-| `src/index.js` | Host entry: tools, routes, persistence |
-| `src/host/` | `bridge` (events), `dispatch`, `talk`, `work` (tickets/seats/memory), `roster` (snapshot), `skills`, `finance`, `naming`, `verbs` |
-| `src/core/` | `team.js` (roles), `world.js` (state), `personas.js` |
-| `client.js` | The panel: isometric floor, figures, ledger, skill cabinet |
-| `scripts/` | `draw-office.py`, `draw-napoli.py` — the pixel art is generated, not hand-drawn |
-| `bin/preview.js` | Local preview server (real host + real client, sample data) |
+| `src/index.js` | 宿主入口：工具、路由、落盘 |
+| `src/host/` | `bridge`（事件）、`dispatch`、`talk`、`work`（工单/座位/记忆）、`roster`（快照）、`skills`、`finance`、`naming`、`verbs` |
+| `src/core/` | `team.js`（岗位）、`world.js`（状态）、`personas.js` |
+| `client.js` | 页面：等距平面图、人物、账本、技能柜 |
+| `scripts/` | `draw-office.py`、`draw-napoli.py` —— 像素素材是生成的，不是手绘 |
+| `bin/preview.js` | 本地预览服务（真宿主 + 真页面 + 示例数据） |
 
-Tickets, role memory, and seats are stored locally in `data/live.json` by default. `test/art.test.js` decodes the sprite atlas and fails if the working poses go back to identical frames.
+工单、岗位记忆和座位默认保存在本地的 `data/live.json`。`test/art.test.js` 会解码图集，工作姿态退回成静止图时测试会失败。
 
-## License
+## 许可证
 
-MIT — see [LICENSE](./LICENSE).
+MIT，见 [LICENSE](./LICENSE)。
