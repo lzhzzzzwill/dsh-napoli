@@ -44,7 +44,7 @@ dsh plugin --profile desktop add "dsh-napoli@link:$PWD"
 
 On macOS, if `dsh` is missing from your PATH, replace it with `"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"`. Keep the linked checkout in place or reinstall after moving it.
 
-Once the package is on npm, `dsh plugin add dsh-napoli` installs the released version instead. In either case, enable or reload the plugin in that profile, refresh the panel, and open **事务所** in the sidebar. You can also ask your agent to “show me the office.” Dispatching work requires the host’s subagent service and a session that can initiate a task.
+The package is on npm (latest 0.3.3), so `dsh plugin add dsh-napoli` installs the released version instead. In either case, enable or reload the plugin in that profile, refresh the panel, and open **事务所** in the sidebar. You can also ask your agent to “show me the office.” Dispatching work requires the host’s subagent service and a session that can initiate a task.
 
 ## How it maps to DSH
 
@@ -98,7 +98,7 @@ Each entry in the plugin’s `financeRates` array takes `provider`, `model`, `in
 | `office_talk` | Message an agent, interrupt a task, or hand off a ticket |
 
 ```sh
-npm test          # 73 tests, no network, no host required
+npm test          # 77 tests, no network, no host required
 ```
 
 | Path | What lives there |

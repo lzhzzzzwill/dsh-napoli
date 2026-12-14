@@ -44,7 +44,7 @@ dsh plugin --profile desktop add "dsh-napoli@link:$PWD"
 
 macOS 若找不到 `dsh`，可将命令开头的 `dsh` 替换为 `"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"`。本地链接依赖当前目录，移动仓库后需要重新安装。升级中断时可查阅[安装排查](./docs/OPERATIONS.md#install)。
 
-包发布到 npm 之后，用 `dsh plugin add dsh-napoli` 即可装发布版。无论哪种方式，都要在该 profile 里启用或重载插件，刷新面板后打开侧边栏的 **事务所**。在 DSH 对话里说「看一下办公室」也能查询状态。派活需要宿主已启用子智能体服务，并有一个可以发起任务的会话。
+包已发布到 npm（当前最新 0.3.3），用 `dsh plugin add dsh-napoli` 即可装发布版。无论哪种方式，都要在该 profile 里启用或重载插件，刷新面板后打开侧边栏的 **事务所**。在 DSH 对话里说「看一下办公室」也能查询状态。派活需要宿主已启用子智能体服务，并有一个可以发起任务的会话。
 
 ## 办公室里的一切对应什么
 
@@ -98,7 +98,7 @@ macOS 若找不到 `dsh`，可将命令开头的 `dsh` 替换为 `"/Applications
 | `office_talk` | 递话、叫停或移交 |
 
 ```sh
-npm test          # 73 个测试，不需要网络，也不需要宿主
+npm test          # 77 个测试，不需要网络，也不需要宿主
 ```
 
 | 路径 | 内容 |
