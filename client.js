@@ -185,7 +185,7 @@ window.__ModuleLoader__.load({
       .npl-skill-person:is(:hover,[data-reading]),.npl-library[open] .npl-skill-person,.npl-library>summary:focus-visible .npl-skill-person{animation-play-state:paused}
       .npl-skill-person:hover .npl-sprite,.npl-library>summary:focus-visible .npl-skill-person:not([data-reading]) .npl-sprite,.npl-library[open] .npl-skill-person:not([data-reading]) .npl-sprite{animation-play-state:paused}
       .npl-skill-person[data-reading] .npl-sprite{animation-play-state:running,paused}
-      .npl-skill-pin{display:flex;gap:6px;align-items:center;padding:3px 7px;border:1px solid #54767a;border-radius:3px;background:#faf0cd;color:#344e52;box-shadow:1px 2px #6a7e6b55;text-decoration:none;font-size:clamp(10px,1.2cqw,13px)}
+      .npl-skill-pin{display:flex;gap:6px;align-items:center;padding:3px 7px;border:1px solid #54767a;border-radius:3px;background:#faf0cd;color:#344e52;box-shadow:1px 2px #6a7e6b55;text-decoration:none;font-size:clamp(10px,1.2cqw,13px);transform:translate(-50%,.35cqw)}
       .npl-skill-pin i{width:6px;height:6px;background:#8d7750}
       .npl-skill-pin[data-recent=true] i{background:#408770;box-shadow:0 0 6px 2px #a3bf83;animation:npl-instrument 1.4s steps(3) infinite}
       .npl-skill-catalog{margin:8px 0;color:#384e50;border:1px solid #d4c9af;border-radius:5px;background:#fdf7e8;scroll-margin-top:12px}
@@ -672,7 +672,7 @@ window.__ModuleLoader__.load({
       };
     }
 
-    function AgentFigure({ agent, spot, tickets, memory, signals, inAisle, upperRow, rest, route, atlas }) {
+    function AgentFigure({ agent, spot, tickets, memory, signals, inAisle, upperRow, rest, route, atlas, layout }) {
       const workingTicket = Boolean(tickets?.length);
       const pose = rest?.pose ?? spritePose(agent, workingTicket);
       const label = rest?.label ?? activity(agent, workingTicket);
@@ -683,8 +683,8 @@ window.__ModuleLoader__.load({
       useEffect(() => {
         const old = lastRoute.current;
         lastRoute.current = route;
-        if (rest && old && route && old !== route) return walkFigure(figure.current, old, route);
-      }, [route, !!rest]);
+        if (old && route && old !== route) return walkFigure(figure.current, old, route, layout);
+      }, [route]);
       const bubble = agent.bubble && Date.now() - agent.bubble.at < 120000 ? agent.bubble.text : '';
       return h('details', { ref: figure, 'data-npl-inspector': 'map',
         className: 'npl-figure' + (inAisle ? ' npl-standing' : ''), style: spot && { ...spot, '--anchor-x': parseFloat(spot.left) + 'cqw' },
@@ -788,24 +788,29 @@ window.__ModuleLoader__.load({
     }
 
     function figureRoute(layout, seat) {
-      const path = [seat.foot, ...(seat.via ?? [])];
+      const zone = layout.zones?.[seat.area];
+      const index = zone?.places?.findIndex(p => String(p) === String(seat.foot));
+      const path = [seat.foot, ...(zone?.routes?.[index] ?? seat.via ?? [])];
+      if (zone?.exit) path.push(zone.exit);
       path.push([path[path.length - 1][0], layout.corridorY]);
       return JSON.stringify(path.map(point => project(layout, point)));
     }
 
-    function walkFigure(node, oldRoute, newRoute) {
+    function walkFigure(node, oldRoute, newRoute, layout) {
       if (!node?.animate || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
       const from = JSON.parse(oldRoute), to = JSON.parse(newRoute);
-      // Merge the two paths at their first shared waypoint.
-      while (from.length > 1 && to.length > 1 && String(from.at(-2)) === String(to.at(-2))) {
-        from.pop(); to.pop();
+      // Join at the first common waypoint, including a destination on the other route.
+      const joint = from.findIndex(p => to.some(q => p[0] === q[0] && p[1] === q[1]));
+      if (joint >= 0) {
+        to.length = to.findIndex(q => q[0] === from[joint][0] && q[1] === from[joint][1]);
+        from.length = joint + 1;
       }
       const frames = [];
       let distance = 0;
       for (const [x,y] of [...from, ...to.reverse()]) {
         const last = frames.at(-1);
         if (last) {
-          const step = Math.hypot(x - last.x, y - last.y);
+          const step = Math.hypot(x - last.x, (y - last.y) * (layout ? layout.size[1] / layout.size[0] : 1));
           if (!step) continue;
           distance += step;
         }
@@ -822,8 +827,41 @@ window.__ModuleLoader__.load({
         if (next && next.x !== p.x) direction = Math.sign(next.x - p.x);
         return { transform: 'translate(-50%,-95%) scaleX(' + direction + ')', offset: p.distance / distance, easing: 'steps(1,end)' };
       }), timing);
+      // The illustration is flat. Cut the foreground partitions out of the
+      // walking sprite and its shadow, leaving the inspector fully interactive.
+      // Coordinates are relative to the bottom centre of the moving summary.
+      const masks = [];
+      if (layout?.partitions) {
+        const [w,h] = layout.size, [ox,oy] = layout.origin;
+        const walls = layout.partitions.map(([x,y,span,axis,glass]) => {
+          const left = ox + 2*(x-y), top = oy + x+y, height = glass ? 20 : 8;
+          const dx = axis === 'x' ? 2*span : -2*span;
+          return {
+            behind: (u,v) => axis === 'x' ? v < y : u < x,
+            corners: [[left,top], [left,top-height], [left+dx,top+span-height], [left+dx,top+span]],
+          };
+        });
+        for (let i=1; i<frames.length; i++) {
+          const a = frames[i-1], b = frames[i];
+          const diff = ((a.x+b.x)*w/200 - ox)/2, sum = (a.y+b.y)*h/200 - oy;
+          // Routes cross the partition lines only in doorways. Duplicate
+          // offsets switch the mask at turns without morphing unrelated walls.
+          const front = walls.filter(wall => wall.behind((sum+diff)/2, (sum-diff)/2));
+          for (const p of [a,b]) {
+            const start = '-10cqw -10cqw';
+            const path = [start, '15cqw -10cqw', '15cqw 15cqw', '-10cqw 15cqw', start];
+            for (const wall of front) {
+              const points = wall.corners.map(([x,y]) =>
+                'calc(50% + ' + (100*x/w-p.x) + 'cqw) calc(100% + ' + ((100*y-p.y*h)/w) + 'cqw)');
+              path.push(...points, points[0], start);
+            }
+            masks.push({ clipPath: 'polygon(evenodd,' + path.join(',') + ')', offset: p.distance/distance });
+          }
+        }
+      }
+      const mask = masks.length ? node.querySelector('summary').animate(masks, timing) : null;
       animation.onfinish = () => { delete node.dataset.walking; };
-      return () => { animation.cancel(); facing.cancel(); delete node.dataset.walking; };
+      return () => { animation.cancel(); facing.cancel(); mask?.cancel(); delete node.dataset.walking; };
     }
     const cny = new Intl.NumberFormat('zh-CN', { style: 'currency', currency: 'CNY', minimumFractionDigits: 2, maximumFractionDigits: 6 });
     function expenseAmount(report, compact = false) {
@@ -1103,9 +1141,7 @@ window.__ModuleLoader__.load({
       const seats = new Map(atDesks.filter(a => layout.stations[a.station]).map(a => [a.id, layout.stations[a.station]]));
       for (const [id, visit] of visits) {
         if (visit.area === 'desk') continue;
-        const zone = layout.zones[visit.area];
-        const index = zone.places.findIndex(p => String(p) === String(visit.foot));
-        seats.set(id, { foot: visit.foot, via: [...(zone.routes?.[index] ?? []), zone.exit] });
+        seats.set(id, visit);
       }
       const inAisle = aisle.filter(a => !seats.has(a.id));
       const history = new Map();
@@ -1194,7 +1230,7 @@ window.__ModuleLoader__.load({
             }),
             members.map(agent => {
               const art = seats.get(agent.id);
-              return art ? h(AgentFigure, { key: agent.id, agent, atlas, rest: visits.get(agent.id), route: figureRoute(layout, art), spot: position(project(layout, art.foot)),
+              return art ? h(AgentFigure, { key: agent.id, agent, atlas, layout, rest: visits.get(agent.id), route: figureRoute(layout, art), spot: position(project(layout, art.foot)),
                 upperRow: project(layout, art.foot)[1] < 50, ...figureProfile(agent) }) : null;
             }),
             exchange && (preview || showExchange) ? h('span', { key: exchange.id, className: 'npl-envelope' + (showExchange ? ' npl-transit' : ''),
@@ -1885,6 +1921,7 @@ window.__ModuleLoader__.load({
       mountInspectors,
       focusOfficeItem,
       planBreaks,
+      figureRoute,
       walkFigure,
       inject: ['slots'],
       apply(ctx) {

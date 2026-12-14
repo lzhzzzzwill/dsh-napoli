@@ -2,7 +2,7 @@
 
 [中文](./README.md) | English
 
-[![Version](https://img.shields.io/github/package-json/v/lzhzzzzwill/dsh-napoli?label=version&color=blue)](./package.json) [![DSH](https://img.shields.io/badge/dsh-%5E0.2.2-orange)](./package.json) [![GitHub stars](https://img.shields.io/github/stars/lzhzzzzwill/dsh-napoli?style=flat&label=stars&color=blue)](https://github.com/lzhzzzzwill/dsh-napoli/stargazers) [![License: MIT](https://img.shields.io/badge/license-MIT-brightgreen)](./LICENSE)
+[![Version](https://img.shields.io/github/package-json/v/lzhzzzzwill/dsh-napoli?label=version&color=blue)](./package.json) [![DSH](https://img.shields.io/badge/dsh-%3E%3D0.2.2--rc.5-orange)](./package.json) [![GitHub stars](https://img.shields.io/github/stars/lzhzzzzwill/dsh-napoli?style=flat&label=stars&color=blue)](https://github.com/lzhzzzzwill/dsh-napoli/stargazers) [![License: MIT](https://img.shields.io/badge/license-MIT-brightgreen)](./LICENSE)
 
 A DeepSeek Harness (DSH) plugin that puts live agents in a pixel-art office overlooking the Bay of Naples. Eight desks, each with a resident. The panel shows who is working on what, who is waiting for your reply, and where a ticket went after a handoff — and the same screen dispatches new work, messages a colleague, interrupts a task, or moves a ticket to someone else.
 
@@ -36,11 +36,13 @@ Open the [local office](http://127.0.0.1:4599). Omit `--with-agents` to start wi
 
 ## Connect to DeepSeek Harness
 
-The package declares `dsh.bundle`, so it installs like any other DSH plugin. From this checkout:
+Tested with DSH `0.3.0-rc.1`. Launch the desktop app once to initialize its profile, then quit it completely. Run the command from this checkout and reopen DSH.
 
 ```sh
 dsh plugin --profile desktop add "dsh-napoli@link:$PWD"
 ```
+
+On macOS, if `dsh` is missing from your PATH, replace it with `"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"`. Keep the linked checkout in place or reinstall after moving it.
 
 Once the package is on npm, `dsh plugin add dsh-napoli` installs the released version instead. In either case, enable or reload the plugin in that profile, refresh the panel, and open **事务所** in the sidebar. You can also ask your agent to “show me the office.” Dispatching work requires the host’s subagent service and a session that can initiate a task.
 
@@ -85,7 +87,7 @@ Each entry in the plugin’s `financeRates` array takes `provider`, `model`, `in
 
 - [Operator handbook](./docs/OPERATIONS.md) — what each control does, what failures look like, and why role memory exists.
 - [Design notes](./docs/DETAIL.md) — data flow between the host bridge, the client panel, and the draw scripts.
-- [Changelog](./CHANGELOG.md) — 0.3.0, 0.2.0.
+- [Changelog](./CHANGELOG.md) — 0.3.2, 0.3.1 and earlier.
 
 ## Development
 
@@ -96,7 +98,7 @@ Each entry in the plugin’s `financeRates` array takes `provider`, `model`, `in
 | `office_talk` | Message an agent, interrupt a task, or hand off a ticket |
 
 ```sh
-npm test          # 72 tests, no network, no host required
+npm test          # 73 tests, no network, no host required
 ```
 
 | Path | What lives there |

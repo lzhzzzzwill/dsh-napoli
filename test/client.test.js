@@ -180,6 +180,10 @@ test('页面能渲染真实快照里的工位、工单与事件', async () => {
   assert.equal(walking.props['data-patrol'], 'true');
   assert.notEqual(walking.props.style['--home-x'], walking.props.style['--end-x']);
   assert.equal(findAll(walking, 'npl-sprite')[0].props['data-pose'], 'walk');
+  const pin = findAll(tree, 'npl-skill-pin')[0];
+  assert.ok(parseFloat(pin.props.style.top) > Math.max(
+    parseFloat(walking.props.style['--home-y']), parseFloat(walking.props.style['--end-y'])),
+    '技能库标牌的上沿应低于整段巡逻路线');
   library.recentAt = Date.now();
   const reading = librarian();
   assert.equal(reading.props['data-reading'], 'true');
@@ -368,6 +372,63 @@ test('人物与头像按宿主实际提供的 PNG 取帧，兼容无版本信息
     Object.assign(image, { naturalWidth: width, naturalHeight: height });
     image.onload();
     check('characters.png', columns, rows, first);
+  }
+});
+
+test('任意两个工位或休息点之间的实际动画都走门洞，并为桌椅和隔断预留脚步宽度', async () => {
+  const { figureRoute, walkFigure } = (await loadClient()).factory(() => miniReact());
+  const { officeLayout: layout } = await realSnapshot();
+  const desks = Object.values(layout.stations);
+  const seats = [...desks, ...Object.entries(layout.zones).flatMap(([area, zone]) =>
+    (zone.places ?? []).map(foot => ({ area, foot })))];
+  // Ground footprints in draw-napoli.py. A seated member may use their own chair.
+  const solids = [
+    ...layout.partitions.map(([x,y,length,axis]) => [x,y,axis === 'x' ? length : 1,axis === 'y' ? length : 1]),
+    ...desks.map(s => s.desk), [32,69,6,10], [91,66,16,2], [85,102,7,5],
+    [135,73,12,5], [135,91,15,6], [136,99,8,5], [150,112,4,4],
+    [135,8,15,6], [106,6,5,5], [122,6,5,5], [132,17,5,5],
+    [...layout.skillLibrary.cabinet,8,5],
+  ];
+  const unproject = frame => {
+    const diff = (parseFloat(frame.left)*layout.size[0]/100 - layout.origin[0])/2;
+    const sum = parseFloat(frame.top)*layout.size[1]/100 - layout.origin[1];
+    return [Math.round((sum+diff)/2),Math.round((sum-diff)/2)];
+  };
+  assert.equal(seats.length, 14);
+  for (const from of seats) for (const to of seats) {
+    if (from === to) continue;
+    const animations = [];
+    function animate(frames) {
+      const animation = { frames, cancel() { this.cancelled = true; } };
+      animations.push(animation);
+      return animation;
+    }
+    const node = { dataset: {}, animate, querySelector: () => ({ animate }) };
+    const stop = walkFigure(node, figureRoute(layout, from), figureRoute(layout, to), layout);
+    const path = animations[0].frames.map(unproject);
+    assert.deepEqual(path[0], from.foot);
+    assert.deepEqual(path.at(-1), to.foot);
+    const obstacles = [...solids, ...desks.filter(s => s !== from && s !== to)
+      .map(({foot:[x,y]}) => [x-2,y-2,5,5])];
+    for (let i=1; i<path.length; i++) {
+      const [x,y] = path[i-1], dx = path[i][0]-x, dy = path[i][1]-y;
+      const steps = 2*Math.max(Math.abs(dx), Math.abs(dy));
+      assert.ok(steps > 0);
+      for (let k=0; k<=steps; k++) {
+        const u = x+dx*k/steps, v = y+dy*k/steps;
+        assert.ok(u >= 3 && v >= 3 && u <= layout.extent[0]-3 && v <= layout.extent[1]-3);
+        for (const [a,b,w,h] of obstacles) {
+          if (u > a-3 && u < a+w+3 && v > b-3 && v < b+h+3)
+            assert.fail(`${from.foot} → ${to.foot} at ${u},${v} hits ${[a,b,w,h]}`);
+        }
+      }
+    }
+    const mask = animations[2].frames;
+    assert.equal(mask[0].offset, 0);
+    assert.equal(mask.at(-1).offset, 1);
+    assert.ok(mask.every(frame => !/NaN|undefined/.test(frame.clipPath)));
+    stop();
+    assert.ok(animations.every(a => a.cancelled));
   }
 });
 

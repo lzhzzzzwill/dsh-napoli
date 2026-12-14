@@ -297,7 +297,7 @@ async function loadPanel() {
 }
 
 // The preview serves HTML snapshots. Refresh the figures without remounting the camera.
-function animatePreview(walkFigure) {
+function animatePreview(walkFigure, layout) {
   const floor = document.querySelector('.npl-floor');
   if (!floor?.querySelector('[data-rest]')) return;
   const url = new URL(location.href);
@@ -324,8 +324,8 @@ function animatePreview(walkFigure) {
         const focused = old.contains(document.activeElement);
         old.replaceWith(el);
         if (focused) el.querySelector('summary').focus({ preventScroll: true });
-        if (el.dataset.rest && old.dataset.route && old.dataset.route !== el.dataset.route)
-          walkFigure(el, old.dataset.route, el.dataset.route);
+        if (old.dataset.route && el.dataset.route && old.dataset.route !== el.dataset.route)
+          walkFigure(el, old.dataset.route, el.dataset.route, layout);
       }
       for (const old of existing.values()) old.remove();
       const map = floor.closest('.npl-map');
@@ -386,7 +386,7 @@ async function renderPage(url) {
 ${camera}
 ${queueNavigation}
 ${openFirst}
-<script>(${animatePreview.toString()})(${panelPlugin.walkFigure.toString()});</script>
+<script>(${animatePreview.toString()})(${panelPlugin.walkFigure.toString()},${JSON.stringify(snap.officeLayout)});</script>
 <script>(${panelPlugin.mountSkillLibrary.toString()})(document.getElementById('root'));</script>
 <script>(${panelPlugin.mountInspectors.toString()})(document.getElementById('root'));</script>
 </body>

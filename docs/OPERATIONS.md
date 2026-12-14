@@ -1,8 +1,15 @@
 # dsh-napoli 真机操作手册
 
-> 适用：`dsh-napoli` 0.3.0（`engines.dsh: ^0.2.2-rc.5 || ^0.2.3-alpha.0`），装进 DSH profile 后在侧边栏使用。
+> 适用：`dsh-napoli` 0.3.2（`engines.dsh: >=0.2.2-rc.5`），装进 DSH profile 后在侧边栏使用。
 > 名字对照：**包名** `dsh-napoli` → **侧边栏入口**「事务所」（图标，`sidebar.panellist`）→ **面板头**「事务所」。
 > 所有文案以源码为准：`client.js`（页面）、`src/host/talk.js`、`src/host/dispatch.js`、`src/index.js`（工具与路由）。本文只描述页面真实行为，没跑过的动作不写「已验证」。
+
+<a id="install"></a>
+## 安装排查
+
+- DSH 0.3.0-rc.1 会拒绝旧版 Napoli 0.3.0。若市场仍显示旧版本，核对已安装的版本和来源，使用 0.3.1 或更新的仓库版本。
+- 若更新在 `remove/remove` 阶段失败，先检查 desktop 配置目录的 `package.json`。确认依赖和 `dsh.profile.bundles` 都包含 `dsh-napoli`。如果旧版已被移除，按 [README](../README.md) 重新添加。
+- 若日志出现 `name is required`，按日志中的插件 ID 检查 `~/.dsh/profiles/desktop/cordis.yml`。先完全退出并备份 profile。仅当对应 bundle 已插入同名完整条目，且根文件里残留一条只有 ID 的重复项时，才移除该残留项。空列表写作 `[]`。保留其他条目及 `cordis.patch.yml` 里的用户设置。
 
 ## 0. 打开与刷新
 

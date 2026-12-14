@@ -362,15 +362,8 @@ def partition(x,y,span,axis,glazed=False):
 def divide(x,y,span,axis,glass=False):
     place(x+y+span,partition,x,y,span,axis,glass)
 
-divide(80,0,44,'y',True)
-divide(0,44,40,'x',True)
-divide(61,44,31,'x')
-divide(105,44,49,'x',True)
-divide(1,63,55,'x')
-divide(78,63,33,'x',True)
-divide(84,64,54,'y',True)
-divide(126,64,29,'y')
-divide(126,106,12,'y')
+for wall in layout['partitions']:
+    divide(*wall)
 # Shared workbench joins the engineering monitors into a single desk bank.
 place(119,box,32,69,6,10,9,2,honey)
 # Sprint planning board on the studio wall and task charts in the meeting room.

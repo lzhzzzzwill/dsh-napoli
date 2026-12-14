@@ -2,7 +2,7 @@
 
 中文 | [English](./README.en.md)
 
-[![Version](https://img.shields.io/github/package-json/v/lzhzzzzwill/dsh-napoli?label=version&color=blue)](./package.json) [![DSH](https://img.shields.io/badge/dsh-%5E0.2.2-orange)](./package.json) [![GitHub stars](https://img.shields.io/github/stars/lzhzzzzwill/dsh-napoli?style=flat&label=stars&color=blue)](https://github.com/lzhzzzzwill/dsh-napoli/stargazers) [![License: MIT](https://img.shields.io/badge/license-MIT-brightgreen)](./LICENSE)
+[![Version](https://img.shields.io/github/package-json/v/lzhzzzzwill/dsh-napoli?label=version&color=blue)](./package.json) [![DSH](https://img.shields.io/badge/dsh-%3E%3D0.2.2--rc.5-orange)](./package.json) [![GitHub stars](https://img.shields.io/github/stars/lzhzzzzwill/dsh-napoli?style=flat&label=stars&color=blue)](https://github.com/lzhzzzzwill/dsh-napoli/stargazers) [![License: MIT](https://img.shields.io/badge/license-MIT-brightgreen)](./LICENSE)
 
 一个 DeepSeek Harness（DSH）插件，把正在工作的 Agent 画进那不勒斯海湾的一间像素办公室：八张工位，每张有个固定的人。屏幕上能看到谁在做什么、谁在等你答复、一张工单最后交给了谁——也能在同一块界面上派活、递话、叫停、把工单转给别人。
 
@@ -36,11 +36,13 @@ npm run preview -- 4599 --with-agents
 
 ## 接入 DeepSeek Harness
 
-包内声明了 `dsh.bundle`，因此和其它 DSH 插件一样安装。从当前仓库安装：
+已在 DSH `0.3.0-rc.1` 验证加载。先启动一次桌面端完成初始化，再完全退出。在仓库目录运行以下命令，安装后重新打开 DSH。
 
 ```sh
 dsh plugin --profile desktop add "dsh-napoli@link:$PWD"
 ```
+
+macOS 若找不到 `dsh`，可将命令开头的 `dsh` 替换为 `"/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh"`。本地链接依赖当前目录，移动仓库后需要重新安装。升级中断时可查阅[安装排查](./docs/OPERATIONS.md#install)。
 
 包发布到 npm 之后，用 `dsh plugin add dsh-napoli` 即可装发布版。无论哪种方式，都要在该 profile 里启用或重载插件，刷新面板后打开侧边栏的 **事务所**。在 DSH 对话里说「看一下办公室」也能查询状态。派活需要宿主已启用子智能体服务，并有一个可以发起任务的会话。
 
@@ -85,7 +87,7 @@ dsh plugin --profile desktop add "dsh-napoli@link:$PWD"
 
 - [操作手册](./docs/OPERATIONS.md) —— 每个控件的入口、失败时看到什么、为什么需要岗位记忆。
 - [设计说明](./docs/DETAIL.md) —— 宿主桥、页面与绘图脚本之间的数据流。
-- [变更记录](./CHANGELOG.md) —— 0.3.0、0.2.0。
+- [变更记录](./CHANGELOG.md) —— 0.3.2、0.3.1 及更早版本。
 
 ## 开发
 
@@ -96,7 +98,7 @@ dsh plugin --profile desktop add "dsh-napoli@link:$PWD"
 | `office_talk` | 递话、叫停或移交 |
 
 ```sh
-npm test          # 72 个测试，不需要网络，也不需要宿主
+npm test          # 73 个测试，不需要网络，也不需要宿主
 ```
 
 | 路径 | 内容 |
