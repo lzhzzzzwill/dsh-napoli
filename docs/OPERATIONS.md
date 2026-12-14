@@ -157,6 +157,7 @@ DSH 的 `startActivation` 起的是**一次性子代理**：任务交付后它�
 - 工单状态文案：`待派` / `排队` / `在做` / `等下一步` / `待验收` / `完成` / `中断` / `被打回` / `待重新分派`。
 - 落盘：`data/live.json`（工单 + 座位/岗位记忆；名册不存，重载后用 `ctx.agents.list()` 重建，所以插件刚加载的瞬间可能显示 0 人）。
 - 路由：`GET /api/dsh-napoli/state`（快照，`?workspace=<路径>` 锁定范围，`?all=1` 看全部）· `POST /api/dsh-napoli/act`（`dispatch` / `say` / `interrupt` / `handover` / `reset`；其余动作返回 410 `simulation-retired`）。
+- 准入：以上路由（含 `/api/dsh-napoli/skills` 与 `/art/*`）都显式声明 `auth`，由 DSH webserver 按 `required` 校验认证 cookie；带 `Origin` 的请求还必须与自身 `Host` 一致，跨站请求直接 403。
 
 ## 插件市场上架（dshmarket / Discover）
 

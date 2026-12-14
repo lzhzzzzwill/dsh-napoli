@@ -384,12 +384,47 @@ export async function apply(ctx, config = {}) {
     'dsh-napoli: office_talk',
   );
 
+  /** 读一个请求头，兼容 Headers 实例与普通的小写键对象。 */
+  const headerValue = (headers, name) => {
+    if (!headers) return undefined;
+    if (typeof headers.get === 'function') return headers.get(name) ?? undefined;
+    const raw = headers[name];
+    return Array.isArray(raw) ? raw[0] : raw;
+  };
+
+  /**
+   * 本插件所有 HTTP 路由的准入规则。
+   *
+   * 1. 显式返回 `required`，不依赖宿主「未声明 auth 即按 required 处理」的默认值，
+   *    让「这条路由受 DSH 认证保护」在代码里可读、可检。
+   * 2. 带 `Origin` 的请求必须与自己的 `Host` 一致。浏览器的认证 cookie 是
+   *    SameSite=Strict，跨站本来就带不上凭据；这一层让跨站请求在路由侧直接 403，
+   *    而不是只靠浏览器的 cookie 策略兜底。
+   */
+  const sameOriginRequired = (request) => {
+    const origin = headerValue(request?.headers, 'origin');
+    if (origin === undefined || origin === '') return 'required';
+
+    const host = headerValue(request?.headers, 'host');
+    if (typeof host !== 'string' || host === '') return 'deny';
+
+    let parsed;
+    try {
+      parsed = new URL(origin);
+    } catch {
+      return 'deny';
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return 'deny';
+    return parsed.host === host ? 'required' : 'deny';
+  };
+
   // ── 侧边栏页面的数据通道 ─────────────────────────────────────────
   for (const file of ['room.png', 'desks.png', 'characters.png', officeLayout.characterAtlas, 'napoli-office.png', 'napoli-water.png', 'napoli-bay.png']) {
     const image = await readFile(new URL('./art/' + file, import.meta.url));
     install(() => ctx.webServer.register({
       kind: 'exact',
       path: '/api/dsh-napoli/art/' + file,
+      auth: sameOriginRequired,
       handler(req, res) {
         if (req.method !== 'GET' && req.method !== 'HEAD') {
           res.writeHead(405, { allow: 'GET, HEAD' });
@@ -412,6 +447,7 @@ export async function apply(ctx, config = {}) {
   install(() => ctx.webServer.register({
     kind: 'exact',
     path: '/api/dsh-napoli/skills',
+    auth: sameOriginRequired,
     async handler(req, res) {
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'method-not-allowed' });
       let scope;
@@ -446,6 +482,7 @@ export async function apply(ctx, config = {}) {
       ctx.webServer.register({
         kind: 'exact',
         path: STATE_PATH,
+        auth: sameOriginRequired,
         handler(request, response) {
           if (request.method !== 'GET' && request.method !== 'HEAD') {
             sendJson(response, 405, { ok: false, error: 'method-not-allowed' });
@@ -471,6 +508,7 @@ export async function apply(ctx, config = {}) {
       ctx.webServer.register({
         kind: 'exact',
         path: ACT_PATH,
+        auth: sameOriginRequired,
         handler: async (request, response) => {
           if (request.method !== 'POST') {
             sendJson(response, 405, { ok: false, error: 'method-not-allowed' });
